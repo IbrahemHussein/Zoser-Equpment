@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أوامر الشغل — ZOSER</title>
+<!--
+  صفحة أوامر الشغل — ملف ثابت (GitHub Pages) مستقل عن صفحة التنفيذ.
+  بتكلم نفس الـendpoint بتاع Apps Script بنفس طريقة صفحة التنفيذ:
+  JSONP عن طريق serverCall، ونفس مفاتيح localStorage (zoser_eq_code / zoser_eq_tok)
+  عشان الكود اللي اتكتب في التطبيق ما يتطلبش تاني.
+
+  الشاشة الأولى: كل المعدات اللي حالتها «عطل» أو «عمرة» (من getBoard) — الأحدث توقفاً الأول.
+    السطر اللي عليه أمر شغل مفتوح بيفتح الأمر، واللي ماعليهوش بيفتح نموذج صغير
+    (سبب العطل + من الساعة + قطع نصية اختيارية) وينادي openJob وبعدها بيفتح الأمر.
+  الشاشة التانية: أمر شغل واحد — سطور القطع من الكتالوج + العدّاد + الإقفال المقفول.
+-->
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#10243e;--muted:#6b7a8d;--line:#e3e9ef;--green:#0da678;--green-bg:#e6f7f1;--red:#e5484d;--red-bg:#fdecec;--orange:#f59e0b;--orange-bg:#fdf3e0;--grey:#8a97a5;--grey-bg:#eef1f4;--amber:#b7791f;--amber-bg:#fdf6e0;--radius:16px}
+*{box-sizing:border-box;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink)}
+.app{max-width:480px;margin:0 auto;padding:16px 14px 96px}
+.hidden{display:none!important}
+header{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 14px}
+h1{font-size:24px;margin:0}.station{color:var(--muted);font-size:14px;margin-top:2px}
+.station b{color:var(--ink);font-size:17px}
+select,input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.progress-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.progress-num{font-size:30px;font-weight:800}
+.bar{height:10px;background:var(--grey-bg);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>div{height:100%;background:var(--green);border-radius:99px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{border-radius:var(--radius);padding:14px;border:1px solid var(--line);background:#fff}
+.stat .n{font-size:28px;font-weight:800}.stat .t{color:var(--muted);font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}
+.missing{width:100%;text-align:right;cursor:pointer;background:var(--amber-bg);border:1.5px dashed var(--amber);border-radius:var(--radius);padding:16px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.missing .n{font-size:28px;font-weight:800;color:var(--amber)}
+.all-working{width:100%;padding:16px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.all-working:disabled{background:var(--grey)}
+.filters{display:flex;gap:8px;margin-bottom:12px}
+.filters button{flex:1;padding:11px 4px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:15px;cursor:pointer}
+.filters button.active{background:var(--ink);color:#fff}
+.eq{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:right;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:10px;font-size:17px}
+.eq .code{font-weight:800;font-size:19px}.eq .type{color:var(--muted);font-size:13px}
+.eq.unregistered{background:var(--amber-bg);border-color:var(--amber)}
+.badge{padding:6px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap}
+.b-working{background:var(--green-bg);color:var(--green)}.b-fault{background:var(--red-bg);color:var(--red)}
+.b-overhaul{background:var(--orange-bg);color:var(--orange)}.b-standby{background:var(--grey-bg);color:var(--grey)}
+.b-none{background:#fff;color:var(--amber);border:1px dashed var(--amber)}
+.statcol{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right}
+.faultline{font-size:12.5px;color:var(--muted);line-height:1.35}
+.faultline.bad{color:var(--red);font-weight:800}
+.faultline.warn{color:var(--amber);font-weight:800}
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.status-btn{padding:22px 8px;border-radius:var(--radius);border:2px solid var(--line);background:#fff;font-size:19px;font-weight:800;cursor:pointer}
+.sel-working{background:var(--green)!important;border-color:var(--green)!important;color:#fff}
+.sel-fault{background:var(--red)!important;border-color:var(--red)!important;color:#fff}
+.sel-overhaul{background:var(--orange)!important;border-color:var(--orange)!important;color:#fff}
+.sel-standby{background:var(--grey)!important;border-color:var(--grey)!important;color:#fff}
+.fault-fields{background:var(--red-bg);border-radius:var(--radius);padding:4px 14px 14px;margin-top:14px}
+.overhaul-fields{background:var(--orange-bg);border-radius:var(--radius);padding:4px 14px 14px;margin-top:14px}
+.warnbox{background:var(--red-bg);border:1px solid #f3c2c3;border-radius:12px;padding:12px;margin-top:12px;font-size:14px;font-weight:700;color:var(--red)}
+.warnbox .q{color:var(--ink);font-weight:800;margin:8px 0 0}
+.summary{background:var(--green-bg);border:1px solid #bfe6d6;border-radius:12px;padding:12px;margin-top:12px;font-size:14px;color:var(--green);font-weight:800}
+.moved{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:10px;font-size:13px;color:var(--muted);line-height:1.5}
+.moved b{color:var(--ink)}
+.searchrow{display:flex;gap:8px}
+.searchrow input{flex:1;min-width:0}
+.searchrow select{max-width:46%}
+.switch-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.savebar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 14px}
+.savebar .inner{max-width:480px;margin:0 auto;display:flex;gap:10px}
+.save{flex:1;padding:16px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.back{padding:16px 20px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;font-size:16px;cursor:pointer}
+.toast{position:fixed;inset-inline:14px;bottom:92px;max-width:452px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+.toast button{background:none;border:0;color:#7ee2c0;font-size:16px;font-weight:800;cursor:pointer}
+.code-card{max-width:360px;margin:70px auto;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;text-align:center}
+.code-card h2{font-size:20px;margin:0 0 6px}
+.code-card p{color:var(--muted);font-size:14px;margin:0 0 16px;line-height:1.5}
+.code-card input{text-align:center;font-size:22px;font-weight:800;letter-spacing:6px;margin-bottom:12px}
+.code-card button{width:100%;padding:15px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+.code-err{color:var(--red);font-size:14px;font-weight:700;margin-top:10px;min-height:18px}
+.save:disabled{background:var(--grey);cursor:not-allowed}
+.skel{height:14px;border-radius:8px;background:linear-gradient(90deg,#eef1f4 25%,#e1e7ed 37%,#eef1f4 63%);background-size:400% 100%;animation:sk 1.2s ease infinite;margin:10px 0}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
+.loadbox{text-align:center}
+.loadbox .t{font-weight:800;font-size:17px}
+.loadbox .s{color:var(--muted);font-size:14px;margin-top:8px}
+.loadbox button{margin-top:12px;padding:12px 20px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:800;font-size:15px;cursor:pointer}
+#loading{text-align:center;color:var(--muted);font-weight:700;padding:34px 16px}
+
+/* ===== أوامر الشغل — نفس متغيرات وألوان التطبيق ===== */
+.ltr{direction:ltr;unicode-bidi:isolate}
+body.jo-open .app{padding-bottom:168px}
+.jo-h2{font-size:17px;margin:18px 2px 8px}
+.jo-row{cursor:pointer}
+.jo-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jo-row-id{font-weight:800;font-size:17px}
+.jo-row-eq{margin-top:7px;font-size:16px;font-weight:800}
+.jo-row-eq .jo-tag{margin-inline-start:8px;vertical-align:2px}
+.jo-row-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.jo-row-foot{display:flex;justify-content:space-between;align-items:center;margin-top:11px;font-size:13px;color:var(--muted)}
+.jo-row-foot b{color:var(--ink);font-size:15px}
+.jo-eq-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.jo-eq-top .code{font-weight:800;font-size:21px}
+.jo-eq-top .type{color:var(--muted);font-size:13px;margin-top:2px}
+.jo-kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.jo-kv span{color:var(--muted)}
+.jo-kv b{font-weight:800}
+.jo-desc{background:var(--grey-bg);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.55}
+.jo-desc b{color:var(--ink)}
+.jo-item{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.jo-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.jo-item-name{font-weight:800;font-size:17px}
+.jo-item-code{color:var(--muted);font-size:13px;font-weight:700;margin-top:2px}
+.jo-tag{font-size:12.5px;padding:4px 9px;border-radius:99px;background:var(--grey-bg);color:var(--muted);font-weight:700;white-space:nowrap}
+.jo-stores{margin:9px 0 11px;display:flex;flex-direction:column;gap:5px}
+.jo-store{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--muted);line-height:1.45}
+.jo-store .av{color:var(--ink);font-weight:800}
+.jo-store .av.zero{color:var(--grey);font-weight:700}
+.jo-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.jo-btn{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
+.jo-btn.pull{border-color:var(--green);color:var(--green);background:var(--green-bg)}
+.jo-btn.move{border-color:var(--amber);color:var(--amber);background:var(--amber-bg)}
+.jo-btn.supply{border-color:var(--orange);color:var(--orange);background:var(--orange-bg)}
+.jo-btn.new{border-color:var(--ink);color:var(--ink)}
+.jo-pickrow{display:flex;gap:8px;width:100%}
+.jo-pickrow select{flex:1;min-width:0;padding:10px 8px;font-size:14px}
+.jo-st{padding:5px 10px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.st-res{background:var(--green-bg);color:var(--green)}
+.st-move{background:var(--amber-bg);color:var(--amber)}
+.st-sup{background:var(--orange-bg);color:var(--orange)}
+.st-inst{background:var(--green);color:#fff}
+.st-none{background:var(--grey-bg);color:var(--grey)}
+.jo-meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 11px}
+.jo-line-ctl{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.jo-qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.jo-qty button{width:42px;height:40px;border:0;background:#fff;font-size:20px;font-weight:800;color:var(--ink);cursor:pointer}
+.jo-qty button:disabled{color:var(--grey);cursor:not-allowed}
+.jo-qty .n{min-width:46px;text-align:center;font-weight:800;font-size:17px}
+.jo-del{border:1px solid var(--line);background:#fff;color:var(--red);border-radius:12px;padding:0 14px;height:40px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
+.jo-note{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 10px}
+.jo-form{margin-top:12px}
+.jo-bar{flex-direction:column;align-items:stretch;gap:8px}
+.jo-bar .btns{display:flex;gap:10px}
+.jo-close{flex:1;padding:16px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+.jo-close:disabled{background:var(--grey);cursor:not-allowed}
+.jo-close-note{font-size:12.5px;color:var(--muted);text-align:center;margin:0;line-height:1.4}
+.jo-close-note.ready{color:var(--green);font-weight:800}
+.toast{bottom:24px}
+body.jo-open .toast{bottom:176px}
+.list-filters{margin-top:10px}
+.errmsg{color:var(--red);font-size:15px;font-weight:800;line-height:1.5;margin:0 0 12px}
+
+.jo-row.clickable{cursor:pointer}
+.jo-row-jo{font-weight:800;font-size:14px}
+.jo-form select{margin-bottom:0}
+.jo-count{margin-bottom:12px}
+
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- شاشة كود الدخول — نفس شاشة التطبيق -->
+<section id="view-code" class="hidden">
+  <div class="code-card">
+    <h2>كود الدخول</h2>
+    <p>اكتب الكود مرة واحدة، وهيفضل محفوظ على الجهاز ده.</p>
+    <input id="code-input" type="tel" inputmode="numeric" autocomplete="off" placeholder="••••">
+    <button id="btn-code">دخول</button>
+    <div class="code-err" id="code-err"></div>
+  </div>
+</section>
+
+<!-- تحميل -->
+<section id="view-loading" class="hidden">
+  <div class="card loadbox">
+    <div class="t">جاري تحميل المعدات…</div>
+    <div class="s hidden" id="load-slow">لسه بنحمّل… اتأكد من النت</div>
+    <button class="hidden" id="btn-retry">إعادة المحاولة</button>
+  </div>
+  <div class="card"><div class="skel" style="width:40%"></div><div class="skel" style="width:70%"></div></div>
+  <div class="card"><div class="skel" style="width:40%"></div><div class="skel" style="width:70%"></div></div>
+</section>
+
+<!-- قائمة المعدات اللي محتاجة أمر شغل -->
+<section id="view-list" class="hidden">
+  <header><div><h1>معدات محتاجة أمر شغل</h1></div>
+  <button class="back" id="btn-reload" style="padding:11px 16px;font-size:14px">تحديث</button></header>
+  <div id="list-tools">
+    <div class="card jo-count" style="padding:14px 16px">
+      <div class="progress-row">
+        <div><div class="progress-num" id="list-count-n">0</div><div class="station">معدات محتاجة أمر شغل</div></div>
+        <div class="station" id="list-count-s" style="text-align:left"></div>
+      </div>
+    </div>
+    <div class="searchrow"><input id="list-q" placeholder="ابحث بكود المعدة أو المحطة…" autocomplete="off"></div>
+    <div class="filters list-filters" id="list-filters">
+      <button data-f="all" class="active">الكل</button>
+      <button data-f="fault">عطل</button>
+      <button data-f="maint">عمرة</button>
+    </div>
+  </div>
+  <div id="list-body"></div>
+</section>
+
+<!-- أمر شغل -->
+<section id="view-job" class="hidden">
+  <div id="jo-main">
+    <header><div><h1>أمر شغل <span class="ltr" id="jo-id"></span></h1><div class="station" id="jo-sub"></div></div>
+    <span class="jo-st st-none" id="jo-state"></span></header>
+
+    <div class="card">
+      <div class="jo-eq-top">
+        <div><div class="code ltr" id="jo-code"></div><div class="type" id="jo-type"></div></div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="jo-kv"><span>المحطة</span><b id="jo-station"></b></div>
+        <div class="jo-kv"><span>سبب العطل</span><b id="jo-cause"></b></div>
+      </div>
+      <div class="jo-desc" id="jo-desc"></div>
+    </div>
+
+    <h2 class="jo-h2">قطع الغيار</h2>
+    <div class="searchrow">
+      <input id="jo-q" placeholder="ابحث باسم القطعة أو الكود…" autocomplete="off">
+      <button class="back" id="jo-find">بحث</button>
+    </div>
+    <div style="height:10px"></div>
+    <div id="jo-results"></div>
+
+    <h2 class="jo-h2">القطع على أمر الشغل</h2>
+    <div id="jo-lines"></div>
+
+    <h2 class="jo-h2">العدّاد</h2>
+    <div class="grid" id="jo-counter"></div>
+  </div>
+
+  <header id="jo-err-head" class="hidden"><div><h1>أمر شغل <span class="ltr" id="jo-err-id"></span></h1></div></header>
+  <div class="card hidden" id="jo-err">
+    <p class="errmsg" id="jo-err-text"></p>
+    <button class="back" id="jo-err-back" style="width:100%">رجوع للقائمة</button>
+  </div>
+</section>
+
+</div>
+
+<div class="savebar hidden" id="jobbar"><div class="inner jo-bar">
+  <p class="jo-close-note" id="jo-close-note"></p>
+  <div class="btns">
+    <button class="back" id="jo-back">رجوع</button>
+    <button class="jo-close" id="jo-close" disabled>إقفال أمر الشغل</button>
+  </div>
+</div></div>
+
+<div class="toast hidden" id="toast"><span id="toast-text"></span><button id="btn-undo" style="display:none">تراجع</button></div>
+
+<script>
+"use strict";
+/* ============================================================
+   أوامر الشغل — صفحة مستقلة
+   القائمة من getBoard (المعدات اللي حالتها عطل/عمرة)، والأمر من joGet،
+   والقطع من partsSearch / partNew / joAddLine / joLineQty / joRemoveLine
+   وفتح أمر جديد من openJob — كلها بـserverCall.
+   ============================================================ */
+
+var ACCESS_CODE = '', TOKEN = '';
+try { ACCESS_CODE = localStorage.getItem('zoser_eq_code') || ''; TOKEN = localStorage.getItem('zoser_eq_tok') || ''; } catch(e){}
+
+var ENDPOINT = 'https://script.google.com/macros/s/AKfycbyNHGaSlT6uho_qABN279m_Hi1kIsYeZYSWLRoDXN5jC3_HaIR1dvuZnduTyKzdre00/exec';
+
+/* قائمة أسباب العطل — نفس قايمة التطبيق (REASONS في Code.gs) */
+var REASONS = ['ميكانيكي','كهربائي','خامة','تشغيل'];
+
+var JO = { id:'', data:null, items:null, q:'', pick:{}, busy:false, timer:null,
+           board:null, filter:'all', search:'', formCode:'' };
+var loadTimer = null;
+const $ = id => document.getElementById(id);
+
+/* ---------- الاتصال بالسيرفر (نفس طريقة صفحة التنفيذ) ---------- */
+var __cbN = 0;
+function serverCall(fn,payload,ok,fail){
+  var bad = fail || function(m){ showToast('تعذر: '+m); };
+  if(!ENDPOINT || ENDPOINT.indexOf('PASTE_') === 0){ bad('حدد لينك الـendpoint في أول الصفحة'); return; }
+
+  var name = '__zsr' + (++__cbN) + '_' + Math.floor(Math.random()*1e9);
+  var script = document.createElement('script');
+  var finished = false, timer = null;
+
+  function clean(){
+    clearTimeout(timer);
+    try{ delete window[name]; }catch(e){ window[name] = null; }
+    if(script.parentNode) script.parentNode.removeChild(script);
+  }
+  timer = setTimeout(function(){
+    if(finished) return; finished = true; clean(); bad('السيرفر ماردش — جرّب تاني');
+  }, 25000);
+  window[name] = function(res){
+    if(finished) return; finished = true; clean();
+    if(res&&res.token){ TOKEN=res.token; try{ localStorage.setItem('zoser_eq_tok',TOKEN); }catch(e){} }
+    ok(res);
+  };
+  script.onerror = function(){ if(finished) return; finished = true; clean(); bad('مفيش اتصال بالسيرفر'); };
+
+  script.src = ENDPOINT + (ENDPOINT.indexOf('?') >= 0 ? '&' : '?')
+    + 'api=' + encodeURIComponent(fn)
+    + '&p=' + encodeURIComponent(JSON.stringify(payload || {}))
+    + '&callback=' + name
+    + '&_=' + Date.now();
+  document.head.appendChild(script);
+}
+
+/* ---------- أدوات ---------- */
+function esc(v){
+  return String(v===null||v===undefined?'':v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function joNum(v){ var n=Number(v); return isFinite(n)?n:0; }
+function joFmt(v){ return String(Math.round(joNum(v)*100)/100); }
+function hrsText(h){
+  if(h===null||h===undefined||h==='') return '—';
+  var n=Number(h);
+  if(!isFinite(n)) return '—';
+  return String(Math.round(n*10)/10);
+}
+function nowTime(){
+  return new Date().toLocaleTimeString("en-GB",{timeZone:"Africa/Cairo",hour12:false}).slice(0,5);
+}
+function showToast(t){
+  $('toast-text').textContent=t;
+  $('toast').classList.remove('hidden');
+  clearTimeout(showToast.t);
+  showToast.t=setTimeout(function(){ $('toast').classList.add('hidden'); },6000);
+}
+
+/* ---------- الشاشات ---------- */
+function showView(name){
+  ['view-code','view-loading','view-list','view-job'].forEach(function(id){ $(id).classList.add('hidden'); });
+  $('jobbar').classList.add('hidden');
+  document.body.classList.remove('jo-open');
+  if(name==='code') $('view-code').classList.remove('hidden');
+  if(name==='loading') $('view-loading').classList.remove('hidden');
+  if(name==='list') $('view-list').classList.remove('hidden');
+  if(name==='job'){
+    $('view-job').classList.remove('hidden');
+    $('jobbar').classList.remove('hidden');
+    document.body.classList.add('jo-open');
+  }
+}
+function askCode(msg){
+  ACCESS_CODE=''; TOKEN='';
+  try{ localStorage.removeItem('zoser_eq_code'); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
+  showView('code');
+  $('code-err').textContent = msg||'';
+  try{ $('code-input').value=''; $('code-input').focus(); }catch(e){}
+}
+function start(){
+  if(!TOKEN && !ACCESS_CODE){ askCode(''); return; }
+  loadBoard();
+}
+
+/* ---------- قائمة المعدات اللي محتاجة أمر شغل ---------- */
+function loadBoard(){
+  showView('loading');
+  $('load-slow').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
+  clearTimeout(loadTimer);
+  loadTimer=setTimeout(function(){
+    if(!$('view-loading').classList.contains('hidden')){
+      $('load-slow').classList.remove('hidden');
+      $('btn-retry').classList.remove('hidden');
+    }
+  },10000);
+  serverCall('getBoard',{pass:(TOKEN?"":ACCESS_CODE), tok:TOKEN},function(res){
+    clearTimeout(loadTimer);
+    if(!res||res.error){ listError((res&&res.error)||'تعذر تحميل المعدات'); return; }
+    JO.board=res;
+    renderList();
+    showView('list');
+  },function(m){
+    clearTimeout(loadTimer);
+    listError('تعذر التحميل: '+m);
+  });
+}
+/* تحديث هادي من غير شاشة تحميل — بعد الرجوع من أمر شغل */
+function refreshBoard(){
+  serverCall('getBoard',{pass:(TOKEN?"":ACCESS_CODE), tok:TOKEN},function(res){
+    if(!res||res.error) return;
+    JO.board=res;
+    if(!$('view-list').classList.contains('hidden')) renderList();
+  },function(){});
+}
+function listError(msg){
+  showView('list');
+  $('list-tools').classList.add('hidden');
+  $('list-body').innerHTML='<div class="card">'
+    +'<p class="errmsg">'+esc(msg)+'</p>'
+    +'<button class="back" id="btn-list-retry" style="width:100%">إعادة المحاولة</button></div>';
+  $('btn-list-retry').onclick=function(){ loadBoard(); };
+}
+/* كل المعدات اللي حالتها عطل أو عمرة — الأحدث توقفاً الأول */
+function sinceKey(u){ return (String(u.sinceDate||'')+' '+String(u.since||'')).trim(); }
+function codeCmp(a,b){ return String(a.code||'').localeCompare(String(b.code||''),'en',{numeric:true}); }
+function unitsNeeding(){
+  var out=[];
+  ((JO.board&&JO.board.stations)||[]).forEach(function(s){
+    (s.units||[]).forEach(function(u){
+      var st=String(u.current||'').trim();
+      if(st==='عطل'||st==='عمرة') out.push(u);
+    });
+  });
+  out.sort(function(a,b){
+    var ka=sinceKey(a), kb=sinceKey(b);
+    if(!ka && !kb) return codeCmp(a,b);
+    if(!ka) return 1;                 /* اللي مالوش وقت بداية آخر القائمة */
+    if(!kb) return -1;
+    if(ka===kb) return codeCmp(a,b);
+    return ka<kb?1:-1;                /* الأحدث الأول */
+  });
+  return out;
+}
+/* رقم أمر الشغل: getBoard بيرجّع jo كأوبجكت {id, cause, …} أو null */
+function joIdOf(u){
+  var j=u&&u.jo;
+  if(!j) return '';
+  if(typeof j==='string') return j;
+  return String(j.id||'');
+}
+function findUnitByJob(id){
+  var out=null;
+  ((JO.board&&JO.board.stations)||[]).forEach(function(s){
+    (s.units||[]).forEach(function(u){ if(!out && joIdOf(u)===String(id)) out=u; });
+  });
+  return out;
+}
+/* أسباب العطل بتيجي من getBoard (reasons) — ونفس القايمة احتياطي */
+function reasonsList(){
+  var r=(JO.board&&JO.board.reasons);
+  return (r&&r.length)?r:REASONS;
+}
+function formHtml(u){
+  return '<div class="jo-form" data-form="'+esc(u.code)+'">'
+    +'<label>سبب العطل</label>'
+    +'<select id="jo-f-cause"><option value="">اختر السبب…</option>'
+    +reasonsList().map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('')
+    +'</select>'
+    +'<label>من الساعة</label><input type="time" lang="en-GB" id="jo-f-from" value="'+esc(nowTime())+'">'
+    +'<label>قطع الغيار (اختياري)</label><input id="jo-f-desc" placeholder="مثال: جوان طلمبة" autocomplete="off">'
+    +'<div style="display:flex;gap:8px;margin-top:12px">'
+    +'<button class="jo-btn new" data-do="open" data-code="'+esc(u.code)+'" style="flex:1">فتح الأمر</button>'
+    +'<button class="jo-btn" data-do="cancel" style="flex:0 0 auto">إلغاء</button>'
+    +'</div></div>';
+}
+function rowHtml(u){
+  var st=String(u.current||'');
+  var jo=joIdOf(u);
+  var badgeCls=(st==='عطل')?'badge b-fault':'badge b-overhaul';
+  var hrs=hrsText(u.hours);
+  return '<div class="card jo-row'+(jo?' clickable':'')+'"'+(jo?' data-job="'+esc(jo)+'"':'')+'>'
+    +'<div class="jo-row-top"><span class="jo-row-id ltr">'+esc(u.code)+'</span>'
+    +'<span class="'+badgeCls+'">'+esc(st)+'</span></div>'
+    +'<div class="jo-row-eq">'+esc(u.type||'')+'<span class="jo-tag">'+esc(u.station||'—')+'</span></div>'
+    +'<div class="jo-row-foot"><span>'+(hrs==='—'?'توقف —':'توقف <b class="ltr">'+hrs+'</b> ساعة')+'</span>'
+    +(jo?'<span class="jo-row-jo ltr">'+esc(jo)+'</span>'
+        :(JO.formCode===u.code?'':'<button class="jo-btn new" data-open="'+esc(u.code)+'">فتح أمر شغل</button>'))
+    +'</div>'
+    +(JO.formCode===u.code?formHtml(u):'')
+    +'</div>';
+}
+function renderList(){
+  var all=unitsNeeding();
+  var down=all.filter(function(u){return u.current==='عطل'}).length;
+  var maint=all.filter(function(u){return u.current==='عمرة'}).length;
+  var q=JO.search;
+  var list=all.filter(function(u){
+    if(JO.filter==='fault' && u.current!=='عطل') return false;
+    if(JO.filter==='maint' && u.current!=='عمرة') return false;
+    if(q){
+      var code=String(u.code||'').toUpperCase(), stn=String(u.station||'').toUpperCase();
+      if(code.indexOf(q)<0 && stn.indexOf(q)<0) return false;
+    }
+    return true;
+  });
+  $('list-tools').classList.remove('hidden');
+  $('list-count-n').textContent=all.length;
+  $('list-count-s').innerHTML='عطل '+down+' · عمرة '+maint;
+  document.querySelectorAll('#list-filters button').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-f')===JO.filter);
+  });
+  if(!all.length){
+    $('list-body').innerHTML='<div class="card" style="text-align:center;color:var(--muted)">مفيش معدات محتاجة أمر شغل دلوقتي</div>';
+    return;
+  }
+  $('list-body').innerHTML=list.length?list.map(rowHtml).join('')
+    :'<div class="card" style="text-align:center;color:var(--muted)">مفيش معدات في الفلتر ده</div>';
+  document.querySelectorAll('#list-body [data-job]').forEach(function(el){
+    el.onclick=function(){ openJob(el.getAttribute('data-job')); };
+  });
+  document.querySelectorAll('#list-body [data-open]').forEach(function(b){
+    b.onclick=function(ev){
+      ev.stopPropagation();
+      var code=b.getAttribute('data-open');
+      JO.formCode=(JO.formCode===code)?'':code;
+      renderList();
+    };
+  });
+  document.querySelectorAll('#list-body [data-do]').forEach(function(b){
+    b.onclick=function(ev){
+      ev.stopPropagation();
+      var act=b.getAttribute('data-do');
+      if(act==='cancel'){ JO.formCode=''; renderList(); return; }
+      if(act==='open') joOpenOrder(b.getAttribute('data-code'));
+    };
+  });
+}
+
+/* ---------- فتح أمر شغل جديد ---------- */
+function openJobErr(m){
+  var s=String(m||'');
+  if(s.indexOf('حركة غير معروفة')>=0) return 'فتح أمر الشغل من الصفحة دي لسه مش متفعّل على السيرفر';
+  return s||'تعذر فتح أمر الشغل';
+}
+function joOpenOrder(code){
+  if(JO.busy) return;
+  var cause=String(($('jo-f-cause')||{}).value||'');
+  var from=String(($('jo-f-from')||{}).value||'');
+  var desc=String(($('jo-f-desc')||{}).value||'').trim();
+  if(!cause){ showToast('اختار سبب العطل'); return; }
+  if(!from){ showToast('حدد من الساعة'); return; }
+  JO.busy=true;
+  serverCall('openJob',{code:code, cause:cause, from:from, desc:desc,
+    tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    JO.busy=false;
+    if(!res||res.error){ showToast(openJobErr(res&&res.error)); return; }
+    if(!res.ok){ showToast(res.message||'تعذر فتح أمر الشغل'); return; }
+    var id=(res.job&&res.job.id)||'';
+    JO.formCode='';
+    if(!id){ showToast('الأمر اتفتح من غير رقم'); refreshBoard(); return; }
+    openJob(id);
+  },function(m){ JO.busy=false; showToast(openJobErr(m)); });
+}
+
+/* ---------- أمر شغل ---------- */
+function openJob(id){
+  JO.id=id; JO.data=null; JO.items=null; JO.q=''; JO.pick={}; JO.busy=false;
+  clearTimeout(JO.timer);
+  showView('job');
+  var u=findUnitByJob(id)||{};
+  $('jo-id').textContent=id;
+  $('jo-code').textContent=u.code||'';
+  $('jo-type').textContent=u.type||'';
+  $('jo-sub').textContent=[u.type,u.station].filter(Boolean).join(' · ');
+  $('jo-station').textContent=u.station||'—';
+  $('jo-cause').textContent='—';
+  $('jo-desc').classList.add('hidden');
+  $('jo-state').className='jo-st st-none';
+  $('jo-state').textContent='';
+  $('jo-q').value='';
+  $('jo-results').innerHTML='';
+  $('jo-lines').innerHTML='<div class="card"><div class="skel" style="width:60%"></div><div class="skel" style="width:40%"></div></div>';
+  $('jo-counter').innerHTML='';
+  $('jo-close').disabled=true;
+  $('jo-close-note').textContent='جاري التحميل…';
+  $('jo-close-note').className='jo-close-note';
+  $('jo-main').classList.remove('hidden');
+  $('jo-err-head').classList.add('hidden');
+  $('jo-err').classList.add('hidden');
+  joLoad();
+}
+function joLoad(cb){
+  serverCall('joGet',{id:JO.id, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    if(!res||res.error){ joError((res&&res.error)||'تعذر تحميل أمر الشغل'); return; }
+    if(!res.ok){ joError(res.message||'تعذر تحميل أمر الشغل'); return; }
+    JO.data=res;
+    renderJob();
+    if(cb) cb();
+  },function(m){ joError('تعذر التحميل: '+m); });
+}
+/* خطأ في أمر الشغل: رسالة عربي واضحة وزرار رجوع */
+function joError(msg){
+  $('jo-main').classList.add('hidden');
+  $('jo-err-head').classList.remove('hidden');
+  $('jo-err-id').textContent=JO.id||'';
+  $('jo-err').classList.remove('hidden');
+  $('jo-err-text').textContent=msg;
+  $('jobbar').classList.add('hidden');
+  document.body.classList.remove('jo-open');
+}
+function backToList(){
+  showView('list');
+  if(JO.board) renderList(); else loadBoard();
+  refreshBoard();
+}
+function joStation_(){ return (JO.data&&JO.data.job&&JO.data.job.station)||''; }
+function joLineOf_(code){
+  var list=(JO.data&&JO.data.lines)||[];
+  for(var i=0;i<list.length;i++){ if(list[i].code===code) return list[i]; }
+  return null;
+}
+function joStateCls(st){
+  if(st==='محجوز') return 'st-res';
+  if(st==='قيد النقل') return 'st-move';
+  if(st==='قيد التوريد') return 'st-sup';
+  if(st==='اتركب') return 'st-inst';
+  return 'st-none';
+}
+function renderJob(){
+  var job=(JO.data&&JO.data.job)||{};
+  if(job.code) $('jo-code').textContent=job.code;
+  if(job.station) $('jo-station').textContent=job.station;
+  $('jo-sub').textContent=[($('jo-type').textContent||''),job.station||''].filter(Boolean).join(' · ');
+  $('jo-cause').textContent=job.cause||'—';
+  var st=String(job.state||'');
+  $('jo-state').className='jo-st '+(st==='مفتوح'?'st-sup':'st-none');
+  $('jo-state').textContent=st;
+  var desc=String(job.desc||'').trim();
+  if(desc){
+    $('jo-desc').innerHTML='<b>وصف التنفيذ:</b> '+esc(desc);
+    $('jo-desc').classList.remove('hidden');
+  } else {
+    $('jo-desc').classList.add('hidden');
+  }
+  renderLines();
+  renderCounter();
+  renderClose();
+}
+function renderLines(){
+  var lines=(JO.data&&JO.data.lines)||[];
+  if(!lines.length){
+    $('jo-lines').innerHTML='<div class="card" style="text-align:center;color:var(--muted)">مفيش قطع على أمر الشغل لسه</div>';
+    return;
+  }
+  $('jo-lines').innerHTML=lines.map(function(l){
+    var q=joNum(l.qty), inst=joNum(l.installed);
+    var from=String(l.fromStation||'');
+    return '<div class="jo-item">'
+      +'<div class="jo-item-top"><div><div class="jo-item-name">'+esc(l.name||l.code)+'</div>'
+      +'<div class="jo-item-code ltr">'+esc(l.code)+'</div></div>'
+      +'<span class="jo-st '+joStateCls(l.state)+'">'+esc(l.state||'')+'</span></div>'
+      +'<div class="jo-meta"><span class="jo-tag">'+esc(l.source||'')+'</span>'
+      +(from?'<span class="jo-tag">من محطة '+esc(from)+'</span>':'')
+      +(inst>0?'<span class="jo-tag">اتركب '+joFmt(inst)+'</span>':'')
+      +'</div>'
+      +'<div class="jo-line-ctl">'
+      +'<div class="jo-qty">'
+      +'<button data-act="dec" data-code="'+esc(l.code)+'"'+(q<=1?' disabled':'')+' aria-label="تقليل الكمية">-</button>'
+      +'<span class="n ltr">'+joFmt(q)+'</span>'
+      +'<button data-act="inc" data-code="'+esc(l.code)+'" aria-label="زيادة الكمية">+</button>'
+      +'</div>'
+      +'<button class="jo-del" data-act="del" data-code="'+esc(l.code)+'">شيل</button>'
+      +'</div></div>';
+  }).join('');
+}
+function renderCounter(){
+  var c=(JO.data&&JO.data.counter)||{required:0,reserved:0,supply:0,installed:0};
+  var rows=[['مطلوب',c.required,'var(--ink)'],['محجوز',c.reserved,'var(--green)'],
+            ['قيد التوريد',c.supply,'var(--orange)'],['اتركب',c.installed,'var(--grey)']];
+  $('jo-counter').innerHTML=rows.map(function(r){
+    return '<div class="stat"><div class="n ltr">'+joFmt(r[1])+'</div>'
+      +'<div class="t"><span class="dot" style="background:'+r[2]+'"></span>'+r[0]+'</div></div>';
+  }).join('');
+}
+/* الإقفال بيفتح بس لما كل القطع تتركب — التركيب مش في المرحلة دي */
+function renderClose(){
+  var c=(JO.data&&JO.data.counter)||{required:0,installed:0};
+  var req=joNum(c.required), inst=joNum(c.installed);
+  var ready=(req>0 && inst>=req);
+  $('jo-close').disabled=!ready;
+  var note=$('jo-close-note');
+  if(!req){ note.textContent='مفيش قطع على أمر الشغل'; note.className='jo-close-note'; }
+  else if(ready){ note.textContent='كل القطع اتركبت — جاهز للإقفال'; note.className='jo-close-note ready'; }
+  else { note.textContent='مقفول لحد ما كل القطع تتركب (اتركب '+joFmt(inst)+' من '+joFmt(req)+')'; note.className='jo-close-note'; }
+}
+
+/* ---------- البحث في الكتالوج ---------- */
+function joSearch(){
+  var q=String($('jo-q').value||'').trim();
+  JO.q=q;
+  $('jo-results').innerHTML='<div class="card"><div class="skel" style="width:65%"></div><div class="skel" style="width:45%"></div></div>';
+  serverCall('partsSearch',{q:q, station:joStation_(), tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    if(!res||res.error){ $('jo-results').innerHTML=''; showToast((res&&res.error)||'تعذر البحث'); return; }
+    if(!res.ok){ $('jo-results').innerHTML=''; showToast(res.message||'تعذر البحث'); return; }
+    JO.items=res.items||[];
+    renderResults();
+  },function(m){ $('jo-results').innerHTML=''; showToast('تعذر البحث: '+m); });
+}
+function renderResults(){
+  var items=JO.items||[];
+  if(!items.length){
+    /* مفيش نتيجة: الطريق الوحيد إن القطعة تتعرف كقطعة جديدة وتتضاف كسطر توريد */
+    $('jo-results').innerHTML='<div class="card">'
+      +'<p class="jo-note">مفيش نتايج لـ «'+esc(JO.q)+'» في الكتالوج.</p>'
+      +'<button class="jo-btn new" data-act="new">قطعة جديدة</button>'
+      +'<div id="jo-new"></div></div>';
+    return;
+  }
+  $('jo-results').innerHTML=items.map(joItemHtml).join('');
+}
+function joItemHtml(it){
+  var here=joStation_();
+  var stores=it.stores||[];
+  var hereStore=it.here||null;
+  var availHere=hereStore?joNum(hereStore.available):0;
+  var others=stores.filter(function(s){ return s.station!==here && joNum(s.available)>0; });
+  var h='<div class="jo-item">'
+    +'<div class="jo-item-top"><div><div class="jo-item-name">'+esc(it.name)+'</div>'
+    +'<div class="jo-item-code ltr">'+esc(it.code)+'</div></div>'
+    +'<span class="jo-tag">'+esc(it.unit||'قطعة')+'</span></div>'
+    +'<div class="jo-stores">';
+  if(stores.length){
+    h+=stores.map(function(s){
+      var av=joNum(s.available);
+      return '<div class="jo-store"><span>'+esc(s.station)+'</span>'
+        +'<span><span class="av'+(av>0?'':' zero')+'">متاح <span class="ltr">'+joFmt(av)+'</span></span>'
+        +' · الكمية <span class="ltr">'+joFmt(s.qty)+'</span>'
+        +' · محجوز <span class="ltr">'+joFmt(s.reserved)+'</span></span></div>';
+    }).join('');
+  } else {
+    h+='<div class="jo-store"><span>مفيش رصيد في أي مخزن</span></div>';
+  }
+  h+='</div><div class="jo-acts">';
+  if(availHere>0){
+    h+='<button class="jo-btn pull" data-act="pull" data-code="'+esc(it.code)+'">سحب من مخزن '+esc(here)+'</button>';
+  }
+  if(others.length===1){
+    h+='<button class="jo-btn move" data-act="move" data-code="'+esc(it.code)+'" data-st="'+esc(others[0].station)+'">نقل من '+esc(others[0].station)+'</button>';
+  } else if(others.length>1){
+    var pick=JO.pick[it.code]||others[0].station;
+    h+='<div class="jo-pickrow"><select data-pick="'+esc(it.code)+'">'
+      +others.map(function(o){ return '<option value="'+esc(o.station)+'"'+(o.station===pick?' selected':'')+'>'+esc(o.station)+' · متاح '+joFmt(o.available)+'</option>'; }).join('')
+      +'</select>'
+      +'<button class="jo-btn move" data-act="move" data-code="'+esc(it.code)+'">نقل من '+esc(pick)+'</button></div>';
+  }
+  h+='<button class="jo-btn supply" data-act="supply" data-code="'+esc(it.code)+'">طلب توريد</button>';
+  h+='</div></div>';
+  return h;
+}
+
+/* ---------- إضافة/تعديل/مسح سطر ---------- */
+function joAdd(code,source,fromSt){
+  if(JO.busy) return;
+  JO.busy=true;
+  serverCall('joAddLine',{jobId:JO.id, code:code, qty:1, source:source, station:(fromSt||''), reason:'',
+    tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    JO.busy=false;
+    if(!res||res.error){ showToast((res&&res.error)||'تعذر الإضافة'); return; }
+    if(!res.ok){ showToast(res.message||'تعذر الإضافة'); return; }
+    showToast(res.message||'اتضافت');
+    joLoad(function(){ if(JO.items) joSearch(); });
+  },function(m){ JO.busy=false; showToast('تعذر الإضافة: '+m); });
+}
+function joQty(code,delta){
+  if(JO.busy) return;
+  var line=joLineOf_(code);
+  if(!line) return;
+  var next=Math.round((joNum(line.qty)+delta)*100)/100;
+  if(next<1) return;
+  JO.busy=true;
+  serverCall('joLineQty',{jobId:JO.id, code:code, qty:next, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    JO.busy=false;
+    if(!res||res.error){ showToast((res&&res.error)||'تعذر تعديل الكمية'); return; }
+    if(!res.ok){ showToast(res.message||'تعذر تعديل الكمية'); return; }
+    joLoad();
+  },function(m){ JO.busy=false; showToast('تعذر التعديل: '+m); });
+}
+function joRemove(code){
+  if(JO.busy) return;
+  var line=joLineOf_(code);
+  if(!line) return;
+  if(!confirm('تشيل «'+(line.name||code)+'» من أمر الشغل؟')) return;
+  JO.busy=true;
+  serverCall('joRemoveLine',{jobId:JO.id, code:code, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    JO.busy=false;
+    if(!res||res.error){ showToast((res&&res.error)||'تعذر المسح'); return; }
+    if(!res.ok){ showToast(res.message||'تعذر المسح'); return; }
+    showToast(res.message||'السطر اتمسح');
+    joLoad(function(){ if(JO.items) joSearch(); });
+  },function(m){ JO.busy=false; showToast('تعذر المسح: '+m); });
+}
+
+/* ---------- قطعة جديدة: partNew بعدين سطر توريد ---------- */
+function joNewForm(){
+  $('jo-new').innerHTML='<div class="jo-form">'
+    +'<label>اسم القطعة</label><input id="jo-new-name" placeholder="مثال: جوان طلمبة مياه" autocomplete="off">'
+    +'<label>الوحدة</label><input id="jo-new-unit" placeholder="قطعة" autocomplete="off">'
+    +'<button class="jo-btn new" data-act="save-new" style="width:100%;margin-top:10px">إضافة القطعة</button>'
+    +'</div>';
+  try{ $('jo-new-name').focus(); }catch(e){}
+}
+function joNewSave(){
+  if(JO.busy) return;
+  var name=String(($('jo-new-name')||{}).value||'').trim();
+  var unit=String(($('jo-new-unit')||{}).value||'').trim();
+  if(!name){ showToast('اكتب اسم القطعة'); return; }
+  JO.busy=true;
+  serverCall('partNew',{name:name, unit:unit, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    if(!res||res.error){ JO.busy=false; showToast((res&&res.error)||'تعذر إضافة القطعة'); return; }
+    if(!res.ok){ JO.busy=false; showToast(res.message||'تعذر إضافة القطعة'); return; }
+    var code=(res.part&&res.part.code)||'';
+    if(!code){ JO.busy=false; showToast('القطعة اتضافت من غير كود'); return; }
+    showToast(res.message||'القطعة اتضافت');
+    /* القطعة اتعرّفت — بنضيفها على طول كسطر توريد */
+    JO.busy=false; JO.items=null; JO.q='';
+    $('jo-q').value='';
+    $('jo-results').innerHTML='';
+    joAdd(code,'توريد','');
+  },function(m){ JO.busy=false; showToast('تعذر الإضافة: '+m); });
+}
+
+/* ---------- ربط الأحداث ---------- */
+$('btn-code').onclick=function(){
+  var v=String($('code-input').value||'')
+        .replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660);})
+        .replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0);})
+        .replace(/[\s\u200f\u200e]/g,'');
+  if(!v){ $('code-err').textContent='اكتب الكود الأول'; return; }
+  ACCESS_CODE=v; TOKEN='';
+  try{ localStorage.setItem('zoser_eq_code',v); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
+  $('code-err').textContent='';
+  start();
+};
+$('code-input').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('btn-code').click(); } });
+$('btn-retry').onclick=function(){ loadBoard(); };
+$('btn-reload').onclick=function(){ loadBoard(); };
+$('list-q').addEventListener('input',function(){
+  JO.search=String($('list-q').value||'').trim().toUpperCase();
+  if(JO.board) renderList();
+});
+$('list-filters').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-f]');
+  if(!b) return;
+  JO.filter=b.getAttribute('data-f');
+  JO.formCode='';
+  if(JO.board) renderList();
+});
+$('jo-err-back').onclick=function(){ backToList(); };
+$('jo-back').onclick=function(){ backToList(); };
+$('jo-find').onclick=function(){ clearTimeout(JO.timer); joSearch(); };
+$('jo-q').addEventListener('input',function(){
+  clearTimeout(JO.timer);
+  JO.timer=setTimeout(function(){
+    if(String($('jo-q').value||'').trim()!==JO.q) joSearch();
+  },450);
+});
+$('jo-q').addEventListener('keydown',function(e){
+  if(e.key==='Enter'){ e.preventDefault(); clearTimeout(JO.timer); joSearch(); }
+});
+$('jo-results').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-act]');
+  if(!b) return;
+  var act=b.getAttribute('data-act'), code=b.getAttribute('data-code')||'';
+  if(act==='new'){ joNewForm(); return; }
+  if(act==='save-new'){ joNewSave(); return; }
+  if(act==='pull'){ joAdd(code,'سحب',''); return; }
+  if(act==='move'){ joAdd(code,'نقل', b.getAttribute('data-st')||JO.pick[code]||''); return; }
+  if(act==='supply'){ joAdd(code,'توريد',''); return; }
+});
+$('jo-results').addEventListener('change',function(e){
+  var s=e.target.closest('select[data-pick]');
+  if(!s) return;
+  JO.pick[s.getAttribute('data-pick')]=s.value;
+  renderResults();
+});
+$('jo-lines').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-act]');
+  if(!b) return;
+  var act=b.getAttribute('data-act'), code=b.getAttribute('data-code')||'';
+  if(act==='inc') joQty(code,1);
+  else if(act==='dec') joQty(code,-1);
+  else if(act==='del') joRemove(code);
+});
+$('jo-close').onclick=function(){ showToast('الإقفال بيتم بعد التركيب — التركيب مش في المرحلة دي'); };
+
+start();
+</script>
+</body>
+</html>
