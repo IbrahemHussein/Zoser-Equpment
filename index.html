@@ -129,14 +129,15 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
   <button class="all-working" id="btn-all">كله شغال ✓</button>
   <h2 style="font-size:19px;margin:20px 2px 10px">قائمة المعدات</h2>
   <div id="sum-list"></div>
-  <button class="back" id="btn-manage" style="width:100%;margin-top:14px">إضافة معدة / نقل معدة</button>
+  <div style="display:flex;gap:10px;margin-top:14px">
+    <button class="back" id="btn-open-add" style="flex:1">إضافة معدة</button>
+    <button class="back" id="btn-open-move" style="flex:1">نقل معدة</button>
+  </div>
 </section>
 
-<section id="view-manage" class="hidden">
-  <header><div><h1>إدارة المعدات</h1><div class="station">إضافة أو نقل بين المحطات</div></div></header>
-
+<section id="view-add" class="hidden">
+  <header><div><h1>إضافة معدة</h1><div class="station">معدة جديدة تتضاف للأسطول</div></div></header>
   <div class="card">
-    <div style="font-size:18px;font-weight:800;margin-bottom:6px">إضافة معدة</div>
     <label>كود المعدة</label><input id="add-code" placeholder="مثال: T 12">
     <label>النوع</label>
     <select id="add-type"><option value="">اختر النوع…</option><option>ميكسر</option><option>ترانزميكسر</option><option>مضخة</option></select>
@@ -147,9 +148,12 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
     <button class="all-working" id="btn-add-eq" style="margin-top:16px">إضافة المعدة</button>
   </div>
 
+  <button class="back" id="btn-add-back" style="width:100%;margin-top:6px">رجوع</button>
+</section>
+
+<section id="view-move" class="hidden">
+  <header><div><h1>نقل معدة</h1><div class="station">من محطة لمحطة · للإدارة بس</div></div></header>
   <div class="card" id="move-card">
-    <div style="font-size:18px;font-weight:800;margin-bottom:6px">نقل معدة لمحطة تانية</div>
-    <div class="station" style="margin-bottom:6px">للإدارة بس.</div>
     <label>المحطة الحالية</label><select id="mv-from"></select>
     <label>دور على المعدة بالكود</label>
     <div class="searchrow"><input id="mv-search" placeholder="اكتب كود المعدة…"><select id="move-code"></select></div>
@@ -166,7 +170,7 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
     <div class="warnbox hidden" id="mv-mismatch"></div>
   </div>
 
-  <button class="back" id="btn-manage-back" style="width:100%;margin-top:6px">رجوع</button>
+  <button class="back" id="btn-move-back" style="width:100%;margin-top:6px">رجوع</button>
 </section>
 
 <section id="view-register" class="hidden">
@@ -290,6 +294,7 @@ function loadData(cb){
     Object.keys(DB.prev||{}).forEach(function(k){var q=DB.prev[k]; if(q&&q.status) q.status=FROM_KEY[q.status]||q.status;});
     if(station!==FLEET&&DB.stations.indexOf(station)<0) station=DB.stations[0]||FLEET;
     buildStationSelect();
+    syncManageButtons_();
     if(cb) cb();
   },function(m){
     loadingNow=false;
@@ -604,6 +609,9 @@ function updateSaveState(){
   $("btn-save").disabled=!ok;
   $("btn-save").style.opacity=ok?"1":".5";
 }
+function syncManageButtons_(){
+  $("btn-open-move").classList.toggle("hidden",!!LOCK);
+}
 function buildStationSelect(){
   if(LOCK){
     var lo='<option value="'+esc(LOCK)+'">'+esc(LOCK)+'</option>';
@@ -761,27 +769,39 @@ function mvRefreshWarn(){
   }
   $("mv-sum").textContent=code?("ملخص: "+code+" · من "+(from||'—')+" ← لـ "+(to||'—')+" · من دلوقتي ورايح"):"اختار معدة الأول";
 }
-function openManage(){
-  $("view-summary").classList.add("hidden");
-  $("view-register").classList.add("hidden");
-  $("savebar").classList.add("hidden");
-  $("view-manage").classList.remove("hidden");
-  var opts=DB.stations.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
-  $("add-station").innerHTML=opts;
-  $("mv-from").innerHTML=opts;
-  $("move-station").innerHTML=opts;
-  if(LOCK){
-    $("add-station").value=LOCK; $("add-station").disabled=true;
-    $("move-card").classList.add("hidden");
-  } else {
-    $("add-station").disabled=false;
-    $("move-card").classList.remove("hidden");
-    $("mv-from").value=DB.stations[0]||'';
-    $("move-station").value=DB.stations[1]||DB.stations[0]||'';
-    $("mv-search").value='';
-    $("mv-reason").value='';
-    mvRefreshCodes();
-  }
+function hideViews_(){
+  ["view-summary","view-register","view-add","view-move","savebar"].forEach(function(id){ $(id).classList.add("hidden"); });
+}
+function backToSummary_(){
+  $("view-add").classList.add("hidden");
+  $("view-move").classList.add("hidden");
+  $("view-summary").classList.remove("hidden");
+  renderSummary();
+}
+function stationOpts_(){
+  return DB.stations.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
+}
+/* شاشة إضافة معدة — معدات جديدة بس، مالهاش علاقة بالنقل */
+function openAdd(){
+  hideViews_();
+  $("view-add").classList.remove("hidden");
+  $("add-station").innerHTML=stationOpts_();
+  if(LOCK){ $("add-station").value=LOCK; $("add-station").disabled=true; }
+  else { $("add-station").disabled=false; }
+  $("add-code").value=''; $("add-license").value=''; $("add-model").value=''; $("add-driver").value=''; $("add-type").value='';
+}
+/* شاشة نقل معدة — تعديل محطة معدة موجودة + سطر تتبع */
+function openMove(){
+  if(LOCK){ showToast('نقل المعدات للإدارة بس'); return; }
+  hideViews_();
+  $("view-move").classList.remove("hidden");
+  $("mv-from").innerHTML=stationOpts_();
+  $("move-station").innerHTML=stationOpts_();
+  $("mv-from").value=DB.stations[0]||'';
+  $("move-station").value=DB.stations[1]||DB.stations[0]||'';
+  $("mv-search").value='';
+  $("mv-reason").value='';
+  mvRefreshCodes();
   var mm=DB.mismatch||[];
   if(mm.length){
     $("mv-mismatch").classList.remove("hidden");
@@ -792,18 +812,15 @@ function openManage(){
     $("mv-mismatch").classList.add("hidden");
     $("mv-mismatch").textContent='';
   }
-  $("add-code").value=''; $("add-license").value=''; $("add-model").value=''; $("add-driver").value=''; $("add-type").value='';
 }
 function afterManage(msg){
   showToast(msg||'تم');
-  loadData(function(){ $("view-manage").classList.add("hidden"); $("view-summary").classList.remove("hidden"); renderSummary(); });
+  loadData(function(){ backToSummary_(); });
 }
-$("btn-manage").onclick=function(){ openManage(); };
-$("btn-manage-back").onclick=function(){
-  $("view-manage").classList.add("hidden");
-  $("view-summary").classList.remove("hidden");
-  renderSummary();
-};
+$("btn-open-add").onclick=function(){ openAdd(); };
+$("btn-open-move").onclick=function(){ openMove(); };
+$("btn-add-back").onclick=function(){ backToSummary_(); };
+$("btn-move-back").onclick=function(){ backToSummary_(); };
 $("btn-add-eq").onclick=function(){
   var code=String($("add-code").value||'').trim();
   var type=$("add-type").value, station=$("add-station").value;
