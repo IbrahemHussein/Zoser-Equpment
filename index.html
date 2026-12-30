@@ -145,7 +145,12 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
     </div>
     <div class="overhaul-fields hidden" id="overhaul-fields">
       <label>الورشة</label>
-      <select id="form-workshop"><option value="">اختر الورشة…</option><option>ورشة داخلية</option><option>ورشة خارجية</option></select>
+      <select id="form-workshop">
+        <option value="">اختر الورشة…</option>
+        <option value="ZOSER">ZOSER (ورشة الشركة)</option>
+        <option value="__out">ورشة خارجية…</option>
+      </select>
+      <input id="form-workshop-name" class="hidden" style="margin-top:10px" placeholder="اسم الورشة الخارجية">
     </div>
     <label>من الساعة</label><input type="time" lang="en-GB" id="form-from">
     <label>ملاحظات (اختياري)</label><textarea id="form-notes" rows="2"></textarea>
@@ -521,6 +526,8 @@ function selectEquipment(code){
   $("form-cause").value="";
   $("form-fault-desc").value="";
   $("form-workshop").value="";
+  $("form-workshop-name").value="";
+  $("form-workshop-name").classList.add("hidden");
   $("form-stopping").value="no";
   renderStatusButtons();
   $("reg-form").scrollIntoView({behavior:"smooth"});
@@ -548,7 +555,8 @@ function renderStatusButtons(){
 function updateSaveState(){
   var needCause=(selectedStatus==="fault")&&!String($("form-cause").value||"").trim();
   var needDesc=(selectedStatus==="fault")&&!String($("form-fault-desc").value||"").trim();
-  var needShop=(selectedStatus==="overhaul")&&!String($("form-workshop").value||"").trim();
+  var wsVal=String($("form-workshop").value||"");
+  var needShop=(selectedStatus==="overhaul")&&(!wsVal||(wsVal==="__out"&&!String($("form-workshop-name").value||"").trim()));
   var ok=!!selectedStatus&&!busy&&!needCause&&!needDesc&&!needShop;
   $("btn-save").disabled=!ok;
   $("btn-save").style.opacity=ok?"1":".5";
@@ -587,7 +595,7 @@ function saveStatus(k){
     station: ($("form-station").value===FLEET?"":$("form-station").value),
     cause:cause,
     desc:(k==="fault")?$("form-fault-desc").value.trim():"",
-    workshop:(k==="overhaul")?$("form-workshop").value:"",
+    workshop:(k!=="overhaul")?"":(($("form-workshop").value==="__out")?$("form-workshop-name").value.trim():$("form-workshop").value),
     tok:TOKEN,
     stopped:(k==="fault"&&$("form-stopping").value==="yes")?"نعم":"لا",
     notes:$("form-notes").value.trim(),
@@ -674,7 +682,13 @@ $("btn-retry").onclick=function(){ startApp(); };
 $("form-cause").addEventListener('input',updateSaveState);
 $("form-cause").addEventListener('change',updateSaveState);
 $("form-fault-desc").addEventListener('input',updateSaveState);
-$("form-workshop").addEventListener('change',updateSaveState);
+$("form-workshop").addEventListener('change',function(){
+  var out=$("form-workshop").value==="__out";
+  $("form-workshop-name").classList.toggle("hidden",!out);
+  if(out){ try{ $("form-workshop-name").focus(); }catch(e){} } else { $("form-workshop-name").value=""; }
+  updateSaveState();
+});
+$("form-workshop-name").addEventListener('input',updateSaveState);
 $("code-input").addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $("btn-code").click(); } });
 
 if(ACCESS_CODE){ startApp(); } else { askCode(''); }
