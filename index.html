@@ -57,6 +57,13 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 .sel-standby{background:var(--grey)!important;border-color:var(--grey)!important;color:#fff}
 .fault-fields{background:var(--red-bg);border-radius:var(--radius);padding:4px 14px 14px;margin-top:14px}
 .overhaul-fields{background:var(--orange-bg);border-radius:var(--radius);padding:4px 14px 14px;margin-top:14px}
+.warnbox{background:var(--red-bg);border:1px solid #f3c2c3;border-radius:12px;padding:12px;margin-top:12px;font-size:14px;font-weight:700;color:var(--red)}
+.warnbox .q{color:var(--ink);font-weight:800;margin:8px 0 0}
+.summary{background:var(--green-bg);border:1px solid #bfe6d6;border-radius:12px;padding:12px;margin-top:12px;font-size:14px;color:var(--green);font-weight:800}
+.moved{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:10px;font-size:13px;color:var(--muted);line-height:1.5}
+.moved b{color:var(--ink)}
+.searchrow{display:flex;gap:8px}
+.searchrow input{flex:1}
 .switch-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
 .savebar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 14px}
 .savebar .inner{max-width:480px;margin:0 auto;display:flex;gap:10px}
@@ -122,6 +129,44 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
   <button class="all-working" id="btn-all">كله شغال ✓</button>
   <h2 style="font-size:19px;margin:20px 2px 10px">قائمة المعدات</h2>
   <div id="sum-list"></div>
+  <button class="back" id="btn-manage" style="width:100%;margin-top:14px">إضافة معدة / نقل معدة</button>
+</section>
+
+<section id="view-manage" class="hidden">
+  <header><div><h1>إدارة المعدات</h1><div class="station">إضافة أو نقل بين المحطات</div></div></header>
+
+  <div class="card">
+    <div style="font-size:18px;font-weight:800;margin-bottom:6px">إضافة معدة</div>
+    <label>كود المعدة</label><input id="add-code" placeholder="مثال: T 12">
+    <label>النوع</label>
+    <select id="add-type"><option value="">اختر النوع…</option><option>ميكسر</option><option>ترانزميكسر</option><option>مضخة</option></select>
+    <label>المحطة</label><select id="add-station"></select>
+    <label>رقم اللوحة (اختياري)</label><input id="add-license" placeholder="مثال: ك ك 4678">
+    <label>الموديل (اختياري)</label><input id="add-model">
+    <label>السائق الافتراضي (اختياري)</label><input id="add-driver">
+    <button class="all-working" id="btn-add-eq" style="margin-top:16px">إضافة المعدة</button>
+  </div>
+
+  <div class="card" id="move-card">
+    <div style="font-size:18px;font-weight:800;margin-bottom:6px">نقل معدة لمحطة تانية</div>
+    <div class="station" style="margin-bottom:6px">للإدارة بس.</div>
+    <label>المحطة الحالية</label><select id="mv-from"></select>
+    <label>دور على المعدة بالكود</label>
+    <div class="searchrow"><input id="mv-search" placeholder="اكتب كود المعدة…"><select id="move-code"></select></div>
+    <label>المحطة الجديدة</label><select id="move-station"></select>
+    <div class="warnbox hidden" id="mv-warn">
+      <span id="mv-warn-text"></span>
+      <div class="q">سبب النقل (مطلوب)</div>
+      <input id="mv-reason" placeholder="مثال: نقلها لورشة المركزية" style="margin-top:6px">
+    </div>
+    <div class="summary" id="mv-sum"></div>
+    <button class="all-working" id="btn-move-eq" style="margin-top:12px">تأكيد النقل</button>
+    <div class="moved">كل نقل بيتسجل في تاب <b>Movements</b>: المعدة · من محطة · لمحطة · وقت السريان · مين عملها · السبب.<br>
+    السطور القديمة في Events بتفضل على المحطة القديمة.</div>
+    <div class="warnbox hidden" id="mv-mismatch"></div>
+  </div>
+
+  <button class="back" id="btn-manage-back" style="width:100%;margin-top:6px">رجوع</button>
 </section>
 
 <section id="view-register" class="hidden">
@@ -399,8 +444,6 @@ function faultLine(code){
   for(var i=evs.length-1;i>=0;i--){
     if(evs[i].status==='fault'||evs[i].status==='overhaul'){ last=evs[i]; break; }
   }
-  var job=DB.jobs[code];
-  var orderTxt=job?(' · أمر '+job):' · بدون أمر شغل';
 
   if(!last){
     /* عطل اتقفل بالظبط 00:00 النهاردة: سطره من امبارح، ولسه مفيد نعرف إنه اتقفل امتى */
@@ -420,7 +463,7 @@ function faultLine(code){
     }
     var shopTxt=(last.status==='overhaul'&&last.workshop)?(' · '+last.workshop):'';
     return { open:true, cls:(last.status==='fault'?'bad':'warn'),
-             text:(last.status==='fault'?'عطل مفتوح من ':'عمرة من ')+start+orderTxt+shopTxt };
+             text:(last.status==='fault'?'عطل مفتوح من ':'عمرة من ')+start+shopTxt };
   }
   /* عطل بدأ قبل نص الليل واتقفل بعده: البداية الحقيقية جاية من السيرفر (since) */
   if(last.from==='00:00'){
@@ -682,6 +725,119 @@ $("btn-code").onclick=function(){
   startApp();
 };
 $("btn-retry").onclick=function(){ startApp(); };
+
+/* ---------- إدارة المعدات ---------- */
+function openDown(code){
+  var evs=DB.events.filter(function(e){return e.code===code})
+                   .sort(function(a,b){return String(a.from).localeCompare(String(b.from))});
+  var last=evs.length?evs[evs.length-1]:null;
+  if(last) return (!last.to&&(last.status==='fault'||last.status==='overhaul'))?last:null;
+  var p=(DB.prev||{})[code];
+  if(p&&(p.status==='fault'||p.status==='overhaul')&&!p.to) return p;
+  return null;
+}
+function mvRefreshCodes(){
+  var from=$("mv-from").value, q=String($("mv-search").value||'').trim().toLowerCase();
+  var list=DB.equipment.filter(function(e){return e.station===from});
+  if(q) list=list.filter(function(e){return String(e.code).toLowerCase().indexOf(q)>=0});
+  list.sort(function(a,b){return String(a.code).localeCompare(String(b.code))});
+  var cur=$("move-code").value;
+  $("move-code").innerHTML=list.length?list.map(function(e){
+    var d=openDown(e.code);
+    return '<option value="'+esc(e.code)+'">'+esc(e.code)+(d?(' — '+STATUSES[d.status].label+' مفتوح من '+d.from):'')+'</option>';
+  }).join(""):'<option value="">مفيش معدات</option>';
+  if(list.some(function(e){return e.code===cur})) $("move-code").value=cur;
+  mvRefreshWarn();
+}
+function mvRefreshWarn(){
+  var code=$("move-code").value, to=$("move-station").value, from=$("mv-from").value;
+  var d=code?openDown(code):null;
+  if(d){
+    $("mv-warn").classList.remove("hidden");
+    $("mv-warn-text").textContent="المعدة عليها "+STATUSES[d.status].label+" مفتوح من "+d.from+" — هتتنقل وهي "+STATUSES[d.status].label+".";
+  } else {
+    $("mv-warn").classList.add("hidden");
+    $("mv-reason").value="";
+  }
+  $("mv-sum").textContent=code?("ملخص: "+code+" · من "+(from||'—')+" ← لـ "+(to||'—')+" · من دلوقتي ورايح"):"اختار معدة الأول";
+}
+function openManage(){
+  $("view-summary").classList.add("hidden");
+  $("view-register").classList.add("hidden");
+  $("savebar").classList.add("hidden");
+  $("view-manage").classList.remove("hidden");
+  var opts=DB.stations.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
+  $("add-station").innerHTML=opts;
+  $("mv-from").innerHTML=opts;
+  $("move-station").innerHTML=opts;
+  if(LOCK){
+    $("add-station").value=LOCK; $("add-station").disabled=true;
+    $("move-card").classList.add("hidden");
+  } else {
+    $("add-station").disabled=false;
+    $("move-card").classList.remove("hidden");
+    $("mv-from").value=DB.stations[0]||'';
+    $("move-station").value=DB.stations[1]||DB.stations[0]||'';
+    $("mv-search").value='';
+    $("mv-reason").value='';
+    mvRefreshCodes();
+  }
+  var mm=DB.mismatch||[];
+  if(mm.length){
+    $("mv-mismatch").classList.remove("hidden");
+    $("mv-mismatch").textContent="تنبيه: "+mm.length+" معدة محطتها في Equipment مش زي آخر سطر في Movements — "+
+      mm.slice(0,4).map(function(b){return b.code+" (Equipment: "+(b.equipment||"بدون")+" / Movements: "+b.movements+")"}).join(" · ")+
+      (mm.length>4?" · …":"");
+  } else {
+    $("mv-mismatch").classList.add("hidden");
+    $("mv-mismatch").textContent='';
+  }
+  $("add-code").value=''; $("add-license").value=''; $("add-model").value=''; $("add-driver").value=''; $("add-type").value='';
+}
+function afterManage(msg){
+  showToast(msg||'تم');
+  loadData(function(){ $("view-manage").classList.add("hidden"); $("view-summary").classList.remove("hidden"); renderSummary(); });
+}
+$("btn-manage").onclick=function(){ openManage(); };
+$("btn-manage-back").onclick=function(){
+  $("view-manage").classList.add("hidden");
+  $("view-summary").classList.remove("hidden");
+  renderSummary();
+};
+$("btn-add-eq").onclick=function(){
+  var code=String($("add-code").value||'').trim();
+  var type=$("add-type").value, station=$("add-station").value;
+  if(!code){ alert('اكتب كود المعدة'); return; }
+  if(!type){ alert('اختار النوع'); return; }
+  if(!station){ alert('اختار المحطة'); return; }
+  $("btn-add-eq").disabled=true;
+  serverCall('addEquipment',{code:code, type:type, station:station,
+    license:$("add-license").value.trim(), model:$("add-model").value.trim(), driver:$("add-driver").value.trim(),
+    pass:(TOKEN?"":ACCESS_CODE), tok:TOKEN},function(res){
+    $("btn-add-eq").disabled=false;
+    if(!res||!res.ok){ showToast((res&&(res.error||res.message))||'تعذر الإضافة'); return; }
+    afterManage(res.message||'اتضافت');
+  },function(m){ $("btn-add-eq").disabled=false; showToast('تعذر الإضافة: '+m); });
+};
+$("mv-from").addEventListener('change',function(){ $("mv-search").value=''; mvRefreshCodes(); });
+$("mv-search").addEventListener('input',mvRefreshCodes);
+$("move-code").addEventListener('change',mvRefreshWarn);
+$("move-station").addEventListener('change',mvRefreshWarn);
+$("btn-move-eq").onclick=function(){
+  var code=$("move-code").value, station=$("move-station").value, from=$("mv-from").value;
+  if(!code){ alert('اختار المعدة'); return; }
+  if(!station){ alert('اختار المحطة الجديدة'); return; }
+  if(station===from){ alert('المحطة الجديدة هي نفس الحالية'); return; }
+  var reason=$("mv-reason").value.trim();
+  if(!$("mv-warn").classList.contains("hidden") && !reason){ alert('المعدة عليها عطل/عمرة مفتوح — اكتب سبب النقل'); return; }
+  if(!confirm('نقل '+code+' من '+from+' لـ '+station+'؟')) return;
+  $("btn-move-eq").disabled=true;
+  serverCall('moveEquipment',{code:code, station:station, reason:reason, pass:(TOKEN?"":ACCESS_CODE), tok:TOKEN},function(res){
+    $("btn-move-eq").disabled=false;
+    if(!res||!res.ok){ showToast((res&&(res.error||res.message))||'تعذر النقل'); return; }
+    afterManage(res.message||'اتنقلت');
+  },function(m){ $("btn-move-eq").disabled=false; showToast('تعذر النقل: '+m); });
+};
 $("form-cause").addEventListener('input',updateSaveState);
 $("form-cause").addEventListener('change',updateSaveState);
 $("form-fault-desc").addEventListener('input',updateSaveState);
