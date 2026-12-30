@@ -152,7 +152,7 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 </section>
 
 <section id="view-move" class="hidden">
-  <header><div><h1>نقل معدة</h1><div class="station">من محطة لمحطة · للإدارة بس</div></div></header>
+  <header><div><h1>نقل معدة</h1><div class="station">من محطة لمحطة · التنفيذ</div></div></header>
   <div class="card" id="move-card">
     <label>المحطة الحالية</label><select id="mv-from"></select>
     <label>دور على المعدة بالكود</label>
@@ -610,7 +610,8 @@ function updateSaveState(){
   $("btn-save").style.opacity=ok?"1":".5";
 }
 function syncManageButtons_(){
-  $("btn-open-move").classList.toggle("hidden",!!LOCK);
+  /* النقل متاح للتنفيذ كمان — مش للإدارة بس */
+  $("btn-open-move").classList.remove("hidden");
 }
 function buildStationSelect(){
   if(LOCK){
@@ -792,12 +793,12 @@ function openAdd(){
 }
 /* شاشة نقل معدة — تعديل محطة معدة موجودة + سطر تتبع */
 function openMove(){
-  if(LOCK){ showToast('نقل المعدات للإدارة بس'); return; }
   hideViews_();
   $("view-move").classList.remove("hidden");
   $("mv-from").innerHTML=stationOpts_();
   $("move-station").innerHTML=stationOpts_();
-  $("mv-from").value=DB.stations[0]||'';
+  if(LOCK){ $("mv-from").value=LOCK; $("mv-from").disabled=true; }
+  else { $("mv-from").disabled=false; $("mv-from").value=DB.stations[0]||''; }
   $("move-station").value=DB.stations[1]||DB.stations[0]||'';
   $("mv-search").value='';
   $("mv-reason").value='';
