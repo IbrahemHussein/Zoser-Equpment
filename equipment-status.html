@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>حالة المعدات — صفحتا التنفيذ</title>
+<!--
+  تصميم Muse المعتمد: صفحتا تنفيذ فقط (ملخص المحطة + تسجيل حالة المعدة).
+  لا صفحة إعدادات ولا صفحة سجل ولا أوامر شغل.
+  نموذج البيانات = Events: كل حفظ يضيف حدثاً جديداً ولا يعدّل القديم.
+  مثال: عطل من 08:00 ثم شغال من 10:00 = حدثان، والحالة الحالية آخر حدث بالوقت.
+  عند الربط الحقيقي: استبدل EVENTS و addEvent() بقراءة/كتابة الـ endpoint الحالي.
+-->
+<style>
+:root{
+  --bg:#f4f6f8;--card:#fff;--ink:#10243e;--muted:#6b7a8d;--line:#e3e9ef;
+  --green:#0da678;--green-bg:#e6f7f1;
+  --red:#e5484d;--red-bg:#fdecec;
+  --orange:#e8890c;--orange-bg:#fdf3e0;
+  --grey:#7c8a99;--grey-bg:#eef1f4;
+  --amber:#b7791f;--amber-bg:#fdf6e0;
+  --radius:16px;
+}
+*{box-sizing:border-box;font-family:"Segoe UI",Tahoma,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.app{max-width:480px;margin:0 auto;padding:16px 14px 110px}
+.hidden{display:none!important}
+button{font-family:inherit;min-height:44px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:6px 2px 14px}
+h1{font-size:24px;margin:0;line-height:1.25}
+.station{color:var(--muted);font-size:14px;margin-top:3px}
+.station b{color:var(--ink);font-size:17px}
+.date-chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:#fff;
+  border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:13px;color:var(--muted)}
+select,input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;
+  background:#fff;font-size:16px;color:var(--ink);font-family:inherit;min-height:48px}
+select:disabled{background:var(--grey-bg);color:var(--muted)}
+label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin:16px 0 7px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.progress-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.progress-num{font-size:29px;font-weight:800}
+.progress-pct{font-size:29px;font-weight:800;color:var(--green)}
+.bar{height:10px;background:var(--grey-bg);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar>div{height:100%;background:var(--green);border-radius:99px;transition:width .35s ease}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{border-radius:var(--radius);padding:14px;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;gap:12px}
+.stat .n{font-size:28px;font-weight:800;line-height:1.1}
+.stat .t{color:var(--muted);font-size:14px}
+.icon-tile{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.icon-tile svg{width:23px;height:23px}
+.t-working{background:var(--green-bg);color:var(--green)}
+.t-fault{background:var(--red-bg);color:var(--red)}
+.t-overhaul{background:var(--orange-bg);color:var(--orange)}
+.t-standby{background:var(--grey-bg);color:var(--grey)}
+.missing{width:100%;text-align:right;cursor:pointer;background:var(--amber-bg);
+  border:1.5px dashed var(--amber);border-radius:var(--radius);padding:14px 16px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:17px;color:var(--ink)}
+.missing .n{font-size:28px;font-weight:800;color:var(--amber)}
+.missing .go{font-size:13.5px;font-weight:700;color:var(--amber);background:#fff;
+  border:1px solid var(--amber);border-radius:99px;padding:5px 12px;white-space:nowrap}
+.all-working{width:100%;padding:16px;border:0;border-radius:var(--radius);background:var(--green);
+  color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.all-working:disabled{background:#b9c4cf;cursor:default}
+.list-head{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 10px}
+.list-head h2{font-size:19px;margin:0}
+.link-btn{background:none;border:0;color:var(--green);font-size:15px;font-weight:700;cursor:pointer;padding:6px 2px}
+.filters{display:flex;gap:8px;margin-bottom:12px}
+.filters button{flex:1;padding:11px 4px;border-radius:99px;border:1px solid var(--line);
+  background:#fff;font-size:15px;cursor:pointer;color:var(--ink)}
+.filters button.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+.eq{display:flex;align-items:center;gap:12px;width:100%;text-align:right;cursor:pointer;background:#fff;
+  border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px;margin-bottom:10px;font-size:17px;color:var(--ink)}
+.eq .code{font-weight:800;font-size:19px}
+.eq .type{color:var(--muted);font-size:13px}
+.eq .spacer{flex:1}
+.eq.unregistered{background:var(--amber-bg);border-color:var(--amber)}
+.eq.selected{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.eq-icon{width:46px;height:46px;border-radius:13px;background:var(--grey-bg);color:var(--ink);
+  display:flex;align-items:center;justify-content:center;flex:none}
+.eq-icon svg{width:26px;height:26px}
+.badge{padding:6px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap}
+.b-working{background:var(--green-bg);color:var(--green)}
+.b-fault{background:var(--red-bg);color:var(--red)}
+.b-overhaul{background:var(--orange-bg);color:var(--orange)}
+.b-standby{background:var(--grey-bg);color:var(--grey)}
+.b-none{background:#fff;color:var(--amber);border:1px dashed var(--amber)}
+.empty{text-align:center;color:var(--muted);padding:26px 16px;font-size:15px;line-height:1.7}
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.status-btn{padding:20px 8px;border-radius:var(--radius);border:2px solid var(--line);background:#fff;
+  font-size:19px;font-weight:800;cursor:pointer;color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;gap:8px}
+.status-btn .icon-tile{width:42px;height:42px;border-radius:50%}
+.sel-working{background:var(--green)!important;border-color:var(--green)!important;color:#fff}
+.sel-fault{background:var(--red)!important;border-color:var(--red)!important;color:#fff}
+.sel-overhaul{background:var(--orange)!important;border-color:var(--orange)!important;color:#fff}
+.sel-standby{background:var(--grey)!important;border-color:var(--grey)!important;color:#fff}
+.status-btn[class*="sel-"] .icon-tile{background:rgba(255,255,255,.22);color:#fff}
+.fault-fields{background:var(--red-bg);border-radius:var(--radius);padding:2px 14px 16px;margin-top:14px}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-weight:600}
+.switch-row select{width:120px;flex:none}
+.form-error{background:var(--red-bg);border:1px solid var(--red);color:#a11d21;border-radius:12px;
+  padding:12px 14px;font-size:15px;font-weight:600;margin-top:14px;line-height:1.6}
+.savebar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+  padding:12px 14px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.savebar .inner{max-width:480px;margin:0 auto;display:flex;gap:10px}
+.save{flex:1;padding:16px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;
+  font-size:18px;font-weight:800;cursor:pointer}
+.save:disabled{background:#b9c4cf;cursor:default}
+.back{padding:16px 22px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;
+  font-size:16px;font-weight:600;cursor:pointer;color:var(--ink)}
+.toast{position:fixed;inset-inline:14px;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  max-width:452px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;
+  padding:13px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;
+  box-shadow:0 10px 28px rgba(16,36,62,.28);z-index:20}
+.toast button{background:none;border:0;color:#7ee2c0;font-size:16px;font-weight:800;cursor:pointer;padding:6px 4px}
+@media (prefers-reduced-motion:reduce){.bar>div{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== الصفحة ١: ملخص المحطة ===== -->
+  <section id="view-summary">
+    <header>
+      <div>
+        <h1>ملخص المحطة</h1>
+        <div class="station"><b id="sum-code"></b> · <span id="sum-name"></span></div>
+        <div class="date-chip" id="sum-date"></div>
+      </div>
+      <div style="width:132px;flex:none">
+        <label for="station-select" class="hidden">اختيار المحطة</label>
+        <select id="station-select" aria-label="اختيار المحطة"></select>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="progress-row">
+        <div>
+          <div class="progress-num" id="sum-progress"></div>
+          <div class="station">حالة تسجيل المعدات اليوم</div>
+        </div>
+        <div class="progress-pct" id="sum-pct"></div>
+      </div>
+      <div class="bar"><div id="sum-bar"></div></div>
+    </div>
+
+    <div class="grid" id="sum-stats"></div>
+    <div style="height:12px"></div>
+    <button class="missing" id="sum-missing"></button>
+    <div style="height:12px"></div>
+    <button class="all-working" id="btn-all">كله شغال ✓</button>
+
+    <div class="list-head">
+      <h2>قائمة المعدات</h2>
+      <button class="link-btn" id="btn-show-all">عرض الكل</button>
+    </div>
+    <div id="sum-list"></div>
+  </section>
+
+  <!-- ===== الصفحة ٢: تسجيل حالة المعدة ===== -->
+  <section id="view-register" class="hidden">
+    <header>
+      <div>
+        <h1>تسجيل حالة المعدة</h1>
+        <div class="station" id="reg-station"></div>
+      </div>
+    </header>
+
+    <div class="filters" id="filters">
+      <button data-filter="all">الكل</button>
+      <button data-filter="missing">لسه ما اتسجلش</button>
+      <button data-filter="fault">عطل</button>
+    </div>
+    <div id="reg-list"></div>
+
+    <div id="reg-form" class="hidden">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="eq-icon" id="form-icon"></div>
+          <div>
+            <div style="font-size:21px;font-weight:800" id="form-eq"></div>
+            <div class="station" id="form-eq-note"></div>
+          </div>
+        </div>
+
+        <label for="form-station">المحطة الحالية</label>
+        <select id="form-station" disabled></select>
+        <div class="hint" id="form-station-hint"></div>
+
+        <label>حالة المعدة</label>
+        <div class="status-grid" id="status-grid"></div>
+
+        <div class="fault-fields hidden" id="fault-fields">
+          <label for="form-cause">سبب العطل</label>
+          <select id="form-cause">
+            <option value="">اختر السبب…</option>
+            <option>ميكانيكي</option>
+            <option>كهربائي</option>
+            <option>خامة</option>
+            <option>تشغيل</option>
+          </select>
+          <div class="switch-row">
+            <span>موقّف الشغل؟</span>
+            <select id="form-stopping" aria-label="موقّف الشغل؟">
+              <option value="no">لا</option>
+              <option value="yes">نعم</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="form-from">من الساعة</label>
+        <input type="time" id="form-from">
+
+        <label for="form-notes">ملاحظات (اختياري)</label>
+        <textarea id="form-notes" rows="2" placeholder="اكتب أي تفاصيل إضافية…"></textarea>
+
+        <div class="form-error hidden" id="form-error" role="alert"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="savebar hidden" id="savebar">
+  <div class="inner">
+    <button class="back" id="btn-back">رجوع</button>
+    <button class="save hidden" id="btn-save" disabled>حفظ الحالة ✓</button>
+  </div>
+</div>
+<div class="toast hidden" id="toast" aria-live="polite">
+  <span id="toast-text"></span>
+  <button id="btn-undo">تراجع</button>
+</div>
+
+<script>
+"use strict";
+
+/* ===== البيانات التجريبية — تُستبدل ببيانات الشيت عند الربط ===== */
+const STATIONS = [1,2,3,4,5,6,7,8].map(n => ({ code:"BP " + n, name:"محطة الخرسانة " + n }));
+const EQUIPMENT = [
+  { code:"BP 1", type:"ميكسر",        station:"BP 1" },
+  { code:"T 3",  type:"ترانزميكسر",   station:null },
+  { code:"T 5",  type:"ترانزميكسر",   station:null },
+  { code:"T 7",  type:"ترانزميكسر",   station:null },
+  { code:"T 8",  type:"ترانزميكسر",   station:null },
+  { code:"P 1",  type:"مضخة خرسانة",  station:null }
+];
+const STATUSES = {
+  working:  { label:"شغال",    color:"var(--green)" },
+  fault:    { label:"عطل",     color:"var(--red)" },
+  overhaul: { label:"عمرة",    color:"var(--orange)" },
+  standby:  { label:"احتياطي", color:"var(--grey)" }
+};
+
+/* التوقيت المحلي Africa/Cairo دائماً — مش UTC */
+const today   = () => new Date().toLocaleDateString("en-CA", { timeZone:"Africa/Cairo" });
+const nowTime = () => new Date().toLocaleTimeString("en-GB",
+  { timeZone:"Africa/Cairo", hour12:false }).slice(0,5);
+const todayLabel = () => new Date().toLocaleDateString("ar-EG-u-nu-latn",
+  { timeZone:"Africa/Cairo", weekday:"long", day:"numeric", month:"long" });
+
+/* Events تجريبية: T 5 عطل 08:00 ثم شغال 10:00 = حدثان، والحالية «شغال» */
+let EVENTS = [
+  { id:1, equipment:"T 5", station:"BP 1", status:"fault",    date:today(), from:"08:00", cause:"ميكانيكي", stopping:true,  notes:"" },
+  { id:2, equipment:"T 5", station:"BP 1", status:"working",  date:today(), from:"10:00", cause:"",         stopping:false, notes:"اشتغلت" },
+  { id:3, equipment:"T 3", station:"BP 1", status:"working",  date:today(), from:"07:30", cause:"",         stopping:false, notes:"" },
+  { id:4, equipment:"P 1", station:"BP 1", status:"overhaul", date:today(), from:"07:00", cause:"",         stopping:false, notes:"" }
+];
+let nextId = 5;
+
+/* ============================================================
+   نقطة الربط: addEvent هي المكان الوحيد اللي بيكتب حدث جديد.
+   عند الربط الحقيقي ابعت الحدث هنا للـ endpoint الحالي
+   (نفس شيت المعدات والأحداث) بدل الحفظ في الذاكرة.
+   ============================================================ */
+function addEvent(ev) { ev.id = nextId++; EVENTS.push(ev); return ev; }
+
+/* الحالة الحالية = أحدث حدث اليوم بالوقت، مش آخر إدخال */
+function lastToday(code) {
+  const list = EVENTS.filter(e => e.equipment === code && e.date === today())
+                     .sort((a,b) => a.from.localeCompare(b.from));
+  return list.length ? list[list.length - 1] : null;
+}
+
+let station = "BP 1", filter = "all", selectedEq = null, selectedStatus = null, lastSavedIds = [];
+const $ = id => document.getElementById(id);
+
+/* الأسطول مدخل تاسع مستقل: وحدات بلا محطة ثابتة ولسه ما اتسجلتش اليوم على محطة.
+   وحدة الأسطول اللي تتسجل على محطة بتظهر في قائمة المحطة دي النهاردة. */
+const stationEquipment = () => station === "fleet"
+  ? EQUIPMENT.filter(eq => eq.station === null &&
+      (!lastToday(eq.code) || lastToday(eq.code).station === "fleet"))
+  : EQUIPMENT.filter(eq => eq.station === station ||
+      (eq.station === null && lastToday(eq.code) && lastToday(eq.code).station === station));
+const stationName = () => station === "fleet"
+  ? "الترانزميكسرات والمضخات"
+  : STATIONS.find(s => s.code === station).name;
+
+/* أيقونات خطية بسيطة */
+const ICONS = {
+  working:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  fault:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18v3h3l5.7-5.7a4.5 4.5 0 0 0 6-6l-3 3-2.5-.5L11.7 9.3l3-3z"/></svg>',
+  overhaul:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+  standby:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>',
+  truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h12v10h-12zM14.5 10h3.6l3.4 3.4V16h-7"/><circle cx="6.5" cy="18" r="1.9"/><circle cx="17.5" cy="18" r="1.9"/><path d="M8.4 18h7.2"/></svg>',
+  factory:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l6 4v-4l6 4V5h4v16zM3 21h18"/></svg>',
+  pump:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s6 6.6 6 11a6 6 0 1 1-12 0c0-4.4 6-11 6-11z"/></svg>'
+};
+const eqIcon = eq => eq.code.startsWith("BP") ? ICONS.factory
+                   : eq.code.startsWith("P")  ? ICONS.pump : ICONS.truck;
+
+function badge(eq) {
+  const ev = lastToday(eq.code);
+  return ev
+    ? '<span class="badge b-' + ev.status + '">' + STATUSES[ev.status].label + ' · ' + ev.from + '</span>'
+    : '<span class="badge b-none">ما اتسجلش</span>';
+}
+function eqButton(eq) {
+  const sel = selectedEq && selectedEq.code === eq.code ? " selected" : "";
+  /* وحدة أسطول مسجلة النهاردة على المحطة دي تظهر موسومة «أسطول» */
+  const type = eq.type + (eq.station === null && station !== "fleet" ? " · أسطول" : "");
+  return '<button class="eq' + (lastToday(eq.code) ? "" : " unregistered") + sel +
+    '" data-eq="' + eq.code + '">' +
+    '<span class="eq-icon">' + eqIcon(eq) + '</span>' +
+    '<span><span class="code">' + eq.code + '</span><br><span class="type">' + type + '</span></span>' +
+    '<span class="spacer"></span>' + badge(eq) + '</button>';
+}
+/* اللي ما اتسجلش يظهر الأول دايماً */
+const sortMissingFirst = list =>
+  [...list].sort((a,b) => (lastToday(a.code) ? 1 : 0) - (lastToday(b.code) ? 1 : 0));
+function bindEq(root) {
+  root.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => {
+    if ($("view-register").classList.contains("hidden")) showRegister("all", b.dataset.eq);
+    else selectEquipment(b.dataset.eq);
+  });
+}
+
+/* ===== الصفحة ١: ملخص المحطة ===== */
+function renderSummary() {
+  const list = stationEquipment();
+  const reg = list.filter(eq => lastToday(eq.code));
+  const missing = list.length - reg.length;
+  $("sum-code").textContent = station === "fleet" ? "الأسطول" : station;
+  $("sum-name").textContent = stationName();
+  $("sum-date").textContent = "اليوم · " + todayLabel();
+  $("sum-progress").textContent = "اتسجل " + reg.length + " من " + list.length;
+  const pct = list.length ? Math.round(reg.length / list.length * 100) : 0;
+  $("sum-pct").textContent = pct + "%";
+  $("sum-bar").style.width = pct + "%";
+  $("sum-stats").innerHTML = Object.entries(STATUSES).map(([k,s]) =>
+    '<div class="stat"><span class="icon-tile t-' + k + '">' + ICONS[k] + '</span>' +
+    '<span><span class="n">' + reg.filter(eq => lastToday(eq.code).status === k).length + '</span>' +
+    '<br><span class="t">' + s.label + '</span></span></div>').join("");
+  $("sum-missing").innerHTML =
+    '<span><span class="n">' + missing + '</span><br>لسه ما اتسجلش</span>' +
+    '<span class="go">عرض القائمة</span>';
+  $("btn-all").disabled = missing === 0;
+  $("btn-all").textContent = missing ? "كله شغال ✓ (" + missing + " لسه)" : "كله اتسجل ✓";
+  $("sum-list").innerHTML = list.length
+    ? sortMissingFirst(list).map(eqButton).join("")
+    : '<div class="card empty">مفيش معدات للمحطة دي في البيانات التجريبية</div>';
+  bindEq($("sum-list"));
+}
+
+/* ===== الصفحة ٢: تسجيل حالة المعدة ===== */
+function showRegister(f, code) {
+  filter = f || "all";
+  $("view-summary").classList.add("hidden");
+  $("view-register").classList.remove("hidden");
+  $("savebar").classList.remove("hidden");
+  $("reg-station").innerHTML = "<b>" + (station === "fleet" ? "الأسطول" : station) +
+    "</b> · " + stationName();
+  document.querySelectorAll("#filters button").forEach(b =>
+    b.classList.toggle("active", b.dataset.filter === filter));
+  renderRegisterList();
+  if (code) selectEquipment(code); else closeForm();
+  window.scrollTo(0, 0);
+}
+function renderRegisterList() {
+  let list = stationEquipment();
+  if (filter === "missing") list = list.filter(eq => !lastToday(eq.code));
+  if (filter === "fault")   list = list.filter(eq => lastToday(eq.code) &&
+                                                       lastToday(eq.code).status === "fault");
+  $("reg-list").innerHTML = list.length
+    ? sortMissingFirst(list).map(eqButton).join("")
+    : '<div class="card empty">مفيش معدات في الفلتر ده</div>';
+  bindEq($("reg-list"));
+}
+function selectEquipment(code) {
+  selectedEq = EQUIPMENT.find(eq => eq.code === code);
+  selectedStatus = null; /* الحالة مش مختارة مسبقاً: لازم يختارها بنفسه */
+  hideError();
+  $("reg-form").classList.remove("hidden");
+  $("btn-save").classList.remove("hidden");
+  $("form-icon").innerHTML = eqIcon(selectedEq);
+  $("form-eq").textContent = selectedEq.code + " — " + selectedEq.type;
+  const last = lastToday(code);
+  $("form-eq-note").textContent = last
+    ? "آخر حالة: " + STATUSES[last.status].label + " من " + last.from + " — الحفظ هيضيف حدث جديد"
+    : "لسه ما اتسجلتش النهاردة";
+  $("form-station").value = station;
+  /* «المحطة الحالية» مفتوحة في مدخل الأسطول بس، ومقفولة على محطة المعدة غير كده */
+  $("form-station").disabled = station !== "fleet";
+  $("form-station-hint").textContent = station === "fleet"
+    ? "اختار المحطة اللي المعدة شغالة فيها دلوقتي، أو سيبها في الأسطول"
+    : "محطة المعدة ثابتة في التسجيل من هنا";
+  $("form-from").value = nowTime();
+  $("form-cause").value = "";
+  $("form-stopping").value = "no";
+  $("form-notes").value = "";
+  renderRegisterList();
+  renderStatusButtons();
+  $("reg-form").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+function closeForm() {
+  selectedEq = null; selectedStatus = null;
+  $("reg-form").classList.add("hidden");
+  $("btn-save").classList.add("hidden");
+  hideError();
+}
+function renderStatusButtons() {
+  $("status-grid").innerHTML = Object.entries(STATUSES).map(([k,s]) =>
+    '<button class="status-btn' + (selectedStatus === k ? " sel-" + k : "") +
+    '" data-status="' + k + '" aria-pressed="' + (selectedStatus === k) + '">' +
+    '<span class="icon-tile t-' + k + '">' + ICONS[k] + '</span>' + s.label + '</button>').join("");
+  $("status-grid").querySelectorAll("[data-status]").forEach(b =>
+    b.onclick = () => { selectedStatus = b.dataset.status; hideError(); renderStatusButtons(); });
+  /* حقول العطل تظهر عند اختيار «عطل» بس */
+  $("fault-fields").classList.toggle("hidden", selectedStatus !== "fault");
+  /* الحفظ معطّل لحد ما يختار الحالة بنفسه */
+  $("btn-save").disabled = !selectedStatus;
+}
+function showError(msg) {
+  $("form-error").textContent = msg;
+  $("form-error").classList.remove("hidden");
+  $("form-error").scrollIntoView({ behavior:"smooth", block:"center" });
+}
+function hideError() { $("form-error").classList.add("hidden"); }
+
+/* الحفظ = حدث جديد دايماً، مش تعديل على الحدث القديم */
+$("btn-save").onclick = () => {
+  if (!selectedEq || !selectedStatus) { showError("اختار المعدة والحالة الأول"); return; }
+  if (selectedStatus === "fault" && !$("form-cause").value) {
+    showError("سبب العطل مطلوب — اختر السبب قبل الحفظ"); return;
+  }
+  const last = lastToday(selectedEq.code);
+  const from = $("form-from").value || nowTime();
+  /* رفض وقت أقدم من (أو مساوي لبداية) آخر حدث للمعدة */
+  if (last && from <= last.from) {
+    showError("الوقت لازم يكون بعد " + last.from + " — بداية آخر حدث مسجل للمعدة دي");
+    return;
+  }
+  const ev = addEvent({
+    equipment: selectedEq.code,
+    station: $("form-station").value,
+    status: selectedStatus,
+    date: today(),
+    from: from,
+    cause: selectedStatus === "fault" ? $("form-cause").value : "",
+    stopping: selectedStatus === "fault" && $("form-stopping").value === "yes",
+    notes: $("form-notes").value.trim()
+  });
+  lastSavedIds = [ev.id];
+  showToast("اتسجلت " + ev.equipment + ": " + STATUSES[ev.status].label + " من " + ev.from);
+  closeForm();
+  renderRegisterList();
+};
+
+/* «كله شغال»: يسجل اللي لسه ما اتسجلش فقط، ولا يلمس أي حالة مسجلة */
+$("btn-all").onclick = () => {
+  const missing = stationEquipment().filter(eq => !lastToday(eq.code));
+  if (!missing.length) return;
+  lastSavedIds = missing.map(eq => addEvent({
+    equipment: eq.code, station: station, status: "working", date: today(),
+    from: nowTime(), cause: "", stopping: false, notes: "كله شغال"
+  }).id);
+  showToast("اتسجل " + missing.length + " معدة شغالة");
+  renderSummary();
+};
+
+/* التراجع بعد الحفظ: يحذف آخر إدخال (حدث واحد أو دفعة «كله شغال») */
+function showToast(t) {
+  $("toast-text").textContent = t;
+  $("toast").classList.remove("hidden");
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => $("toast").classList.add("hidden"), 7000);
+}
+$("btn-undo").onclick = () => {
+  EVENTS = EVENTS.filter(e => !lastSavedIds.includes(e.id));
+  lastSavedIds = [];
+  $("toast").classList.add("hidden");
+  renderSummary();
+  if (!$("view-register").classList.contains("hidden")) renderRegisterList();
+};
+
+$("sum-missing").onclick = () => showRegister("missing");
+$("btn-show-all").onclick = () => showRegister("all");
+document.querySelectorAll("#filters button").forEach(b =>
+  b.onclick = () => showRegister(b.dataset.filter));
+$("btn-back").onclick = () => {
+  closeForm();
+  $("view-register").classList.add("hidden");
+  $("savebar").classList.add("hidden");
+  $("view-summary").classList.remove("hidden");
+  renderSummary();
+  window.scrollTo(0, 0);
+};
+
+/* ٨ محطات + الأسطول مدخل تاسع مستقل */
+$("station-select").innerHTML =
+  STATIONS.map(s => '<option value="' + s.code + '">' + s.code + '</option>').join("") +
+  '<option value="fleet">الأسطول</option>';
+$("form-station").innerHTML =
+  STATIONS.map(s => '<option value="' + s.code + '">' + s.code + " — " + s.name + '</option>').join("") +
+  '<option value="fleet">الأسطول</option>';
+$("station-select").onchange = e => { station = e.target.value; renderSummary(); };
+
+renderSummary();
+</script>
+</body>
+</html>
