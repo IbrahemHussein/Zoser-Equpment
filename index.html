@@ -602,7 +602,7 @@ function saveStatus(k){
     pass:(TOKEN?"":ACCESS_CODE)
   },function(res){
     busy=false;
-    if(!res||!res.ok){ showToast((res&&res.message)||'تعذر الحفظ'); renderStatusButtons(); return; }
+    if(!res||!res.ok){ showToast((res&&(res.error||res.message))||'تعذر الحفظ'); renderStatusButtons(); return; }
     lastSaved=res.undo||null;
     showToast('تم تسجيل الحالة');
     loadData(function(){ closeForm(); renderRegisterList(); renderSummary(); });
@@ -620,7 +620,7 @@ $("btn-all").onclick=function(){
     station:(station===FLEET?"":station), codes:missing.map(function(eq){return eq.code}), pass:(TOKEN?"":ACCESS_CODE), tok:TOKEN
   },function(res){
     busy=false;
-    if(!res||!res.ok){ showToast((res&&res.message)||'تعذر الحفظ'); renderSummary(); return; }
+    if(!res||!res.ok){ showToast((res&&(res.error||res.message))||'تعذر الحفظ'); renderSummary(); return; }
     lastSaved=res.undo||null;
     showToast(res.message||'اتسجلوا');
     loadData(function(){ renderSummary(); });
