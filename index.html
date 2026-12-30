@@ -133,7 +133,7 @@ const $=id=>document.getElementById(id);
 /* ---------- الاتصال بالسيرفر ---------- */
 /* لينك الـdeployment بتاع Apps Script. بدّله بواحدك:
    Apps Script → Deploy → Manage deployments → Web app → copy الـURL (بينتهي بـ /exec) */
-var ENDPOINT = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
+var ENDPOINT = 'https://script.google.com/macros/s/AKfycbyNHGaSlT6uho_qABN279m_Hi1kIsYeZYSWLRoDXN5jC3_HaIR1dvuZnduTyKzdre00/exec';
 
 /* الصفحة ملف ثابت، فمفيش اتصال مباشر — بنكلم الـendpoint بـJSONP:
    بنحط <script src="ENDPOINT?api=...&p=...&callback=..."> والسيرفر بيرد باستدعاء دالة. */
