@@ -747,7 +747,8 @@ function openDown(code){
 }
 function mvRefreshCodes(){
   var from=$("mv-from").value, q=String($("mv-search").value||'').trim().toLowerCase();
-  var list=DB.equipment.filter(function(e){return e.station===from});
+  /* الميكسر ثابت في محطته — مابيتنقلش */
+  var list=DB.equipment.filter(function(e){return e.station===from && String(e.type||'').trim().indexOf('ميكسر')!==0});
   if(q) list=list.filter(function(e){return String(e.code).toLowerCase().indexOf(q)>=0});
   list.sort(function(a,b){return String(a.code).localeCompare(String(b.code))});
   var cur=$("move-code").value;
@@ -757,6 +758,7 @@ function mvRefreshCodes(){
   }).join(""):'<option value="">مفيش معدات</option>';
   if(list.some(function(e){return e.code===cur})) $("move-code").value=cur;
   mvRefreshWarn();
+  $("btn-move-eq").disabled=!$("move-code").value;
 }
 function mvRefreshWarn(){
   var code=$("move-code").value, to=$("move-station").value, from=$("mv-from").value;
@@ -816,7 +818,6 @@ function openMove(){
   var firstOther=null;
   for(var si=0; si<allSt.length; si++){ if(allSt[si]!==curFrom){ firstOther=allSt[si]; break; } }
   $("move-station").value=firstOther||allSt[0]||'';
-  $("btn-move-eq").disabled=!$("move-code").value;
   $("mv-search").value='';
   $("mv-reason").value='';
   mvRefreshCodes();
