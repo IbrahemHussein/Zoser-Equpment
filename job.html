@@ -10,6 +10,9 @@
   JSONP عن طريق serverCall، ونفس مفاتيح localStorage (zoser_eq_code / zoser_eq_tok)
   عشان الكود اللي اتكتب في التطبيق ما يتطلبش تاني.
 
+  الصفحة بتفتح من غير إدخال كود: بتدخل لوحدها بكود الماستر (MANAGER_CODE تحت) وتاخد توكن.
+  شاشة الكود مش بتظهر غير لو الكود اتغير أو المحاولات خلصت.
+
   الشاشة الأولى: كل المعدات اللي حالتها «عطل» أو «عمرة» (من getBoard) — الأحدث توقفاً الأول.
     السطر اللي عليه أمر شغل مفتوح بيفتح الأمر، واللي ماعليهوش بيفتح نموذج صغير
     (سبب العطل + من الساعة + قطع نصية اختيارية) وينادي openJob وبعدها بيفتح الأمر.
@@ -82,6 +85,10 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 .code-card input{text-align:center;font-size:22px;font-weight:800;letter-spacing:6px;margin-bottom:12px}
 .code-card button{width:100%;padding:15px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
 .code-err{color:var(--red);font-size:14px;font-weight:700;margin-top:10px;min-height:18px}
+/* أزرار هيدر القائمة: تغيير الكود + تحديث */
+#view-list header h1{font-size:19px;white-space:nowrap}
+.list-acts{display:flex;gap:8px;flex:0 0 auto}
+.list-acts .back{padding:9px 10px;font-size:12px;white-space:nowrap}
 .save:disabled{background:var(--grey);cursor:not-allowed}
 .skel{height:14px;border-radius:8px;background:linear-gradient(90deg,#eef1f4 25%,#e1e7ed 37%,#eef1f4 63%);background-size:400% 100%;animation:sk 1.2s ease infinite;margin:10px 0}
 @keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
@@ -189,7 +196,10 @@ body.jo-open .toast{bottom:176px}
 <!-- قائمة المعدات اللي محتاجة أمر شغل -->
 <section id="view-list" class="hidden">
   <header><div><h1>معدات محتاجة أمر شغل</h1></div>
-  <button class="back" id="btn-reload" style="padding:11px 16px;font-size:14px">تحديث</button></header>
+  <div class="list-acts">
+    <button class="back" id="btn-change-code">تغيير الكود</button>
+    <button class="back" id="btn-reload">تحديث</button>
+  </div></header>
   <div id="list-tools">
     <div class="card jo-count" style="padding:14px 16px">
       <div class="progress-row">
@@ -272,18 +282,34 @@ try { ACCESS_CODE = localStorage.getItem('zoser_eq_code') || ''; TOKEN = localSt
 
 var ENDPOINT = 'https://script.google.com/macros/s/AKfycbyNHGaSlT6uho_qABN279m_Hi1kIsYeZYSWLRoDXN5jC3_HaIR1dvuZnduTyKzdre00/exec';
 
+/* كود الماستر — الصفحة دي لمدير الصيانة.
+   الكود مكتوب جوه الصفحة عشان الصفحة تفتح من غير إدخال، وأي حد معاه لينك
+   الصفحة يقدر يفتحها على طول. يتشال من هنا وقت ما نضيف الصلاحيات في المرحلة ٤. */
+var MANAGER_CODE = '2468';
+
 /* قائمة أسباب العطل — نفس قايمة التطبيق (REASONS في Code.gs) */
 var REASONS = ['ميكانيكي','كهربائي','خامة','تشغيل'];
 
 var JO = { id:'', data:null, items:null, q:'', pick:{}, busy:false, timer:null,
-           board:null, filter:'all', search:'', formCode:'' };
+           board:null, filter:'all', search:'', formCode:'', autoTried:false };
 var loadTimer = null;
 const $ = id => document.getElementById(id);
 
 /* ---------- الاتصال بالسيرفر (نفس طريقة صفحة التنفيذ) ---------- */
 var __cbN = 0;
+/* أي رسالة من السيرفر معناها إن الجلسة مش جلسة مدير (زي «الصفحة القديمة للمدير بس») */
+function managerErr(m){
+  var s=String(m||'');
+  return s.indexOf('للمدير')>=0 || s.indexOf('المدير')>=0;
+}
+/* كود الدخول غلط أو المحاولات خلصت */
+function codeErr(m){
+  var s=String(m||'');
+  return s.indexOf('كود الدخول غلط')>=0 || s.indexOf('محاولات')>=0;
+}
 function serverCall(fn,payload,ok,fail){
-  var bad = fail || function(m){ showToast('تعذر: '+m); };
+  var rawFail = fail || function(m){ showToast('تعذر: '+m); };
+  var bad = function(m){ if(managerErr(m)){ managerLock(); return; } rawFail(m); };
   if(!ENDPOINT || ENDPOINT.indexOf('PASTE_') === 0){ bad('حدد لينك الـendpoint في أول الصفحة'); return; }
 
   var name = '__zsr' + (++__cbN) + '_' + Math.floor(Math.random()*1e9);
@@ -300,6 +326,10 @@ function serverCall(fn,payload,ok,fail){
   }, 25000);
   window[name] = function(res){
     if(finished) return; finished = true; clean();
+    /* جلسة كود محطة: السيرفر بيرفضها — نمسح الكود ونعيد المحاولة بكود الماستر */
+    if(res && (managerErr(res.error) || managerErr(res.message))){ managerLock(); return; }
+    /* كود الدخول اتغير أو المحاولات خلصت — شاشة الكود */
+    if(res && (codeErr(res.error) || codeErr(res.message))){ codeLock('كود الماستر اتغير — ادخل الكود الجديد'); return; }
     if(res&&res.token){ TOKEN=res.token; try{ localStorage.setItem('zoser_eq_tok',TOKEN); }catch(e){} }
     ok(res);
   };
@@ -357,8 +387,29 @@ function askCode(msg){
   $('code-err').textContent = msg||'';
   try{ $('code-input').value=''; $('code-input').focus(); }catch(e){}
 }
+/* السيرفر رفض الجلسة (كود محطة): نمسح التوكن ونعيد المحاولة بكود الماستر مرة واحدة،
+   ولو فشل تاني نعرض شاشة الكود كاحتياطي */
+function managerLock(){
+  JO.board=null; JO.data=null; JO.items=null; JO.formCode=''; JO.search=''; JO.filter='all';
+  clearTimeout(loadTimer); clearTimeout(JO.timer);
+  ACCESS_CODE=''; TOKEN='';
+  try{ localStorage.removeItem('zoser_eq_code'); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
+  if(!JO.autoTried && MANAGER_CODE){
+    JO.autoTried=true;
+    ACCESS_CODE=MANAGER_CODE;
+    loadBoard();
+    return;
+  }
+  askCode('الصفحة دي للمدير — ادخل بكود الماستر');
+}
+/* كود الدخول اتغير أو المحاولات خلصت: شاشة الكود كاحتياطي */
+function codeLock(msg){
+  clearTimeout(loadTimer); clearTimeout(JO.timer);
+  askCode(msg||'كود الماستر اتغير — ادخل الكود الجديد');
+}
 function start(){
-  if(!TOKEN && !ACCESS_CODE){ askCode(''); return; }
+  /* الصفحة بتفتح من غير إدخال: لو مفيش توكن بنحاول بكود الماستر المكتوب فوق */
+  if(!TOKEN && !ACCESS_CODE) ACCESS_CODE=MANAGER_CODE;
   loadBoard();
 }
 
@@ -817,7 +868,7 @@ $('btn-code').onclick=function(){
         .replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0);})
         .replace(/[\s\u200f\u200e]/g,'');
   if(!v){ $('code-err').textContent='اكتب الكود الأول'; return; }
-  ACCESS_CODE=v; TOKEN='';
+  ACCESS_CODE=v; TOKEN=''; JO.autoTried=false;
   try{ localStorage.setItem('zoser_eq_code',v); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
   $('code-err').textContent='';
   start();
@@ -825,6 +876,8 @@ $('btn-code').onclick=function(){
 $('code-input').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('btn-code').click(); } });
 $('btn-retry').onclick=function(){ loadBoard(); };
 $('btn-reload').onclick=function(){ loadBoard(); };
+/* تغيير الكود: يمسح الكود المحفوظ ويرجع لشاشة الكود من غير ما يتلمس أي حاجة تانية */
+$('btn-change-code').onclick=function(){ askCode(''); };
 $('list-q').addEventListener('input',function(){
   JO.search=String($('list-q').value||'').trim().toUpperCase();
   if(JO.board) renderList();
