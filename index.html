@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حالة المعدات — صفحتا التنفيذ</title>
+<!--
+  تصميم Muse المعتمد: صفحتا تنفيذ فقط (ملخص المحطة + تسجيل حالة المعدة).
+  لا صفحة إعدادات ولا صفحة سجل.
+  نموذج البيانات = Events: كل حفظ يضيف حدثاً جديداً ولا يعدّل القديم.
+  مثال: عطل من 08:00 ثم شغال من 10:00 = حدثان، والحالة الحالية آخر حدث.
+  عند الربط الحقيقي: استبدل EVENTS و addEvent() بقراءة/كتابة الـ endpoint الحالي.
+-->
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#10243e;--muted:#6b7a8d;--line:#e3e9ef;--green:#0da678;--green-bg:#e6f7f1;--red:#e5484d;--red-bg:#fdecec;--orange:#f59e0b;--orange-bg:#fdf3e0;--grey:#8a97a5;--grey-bg:#eef1f4;--amber:#b7791f;--amber-bg:#fdf6e0;--radius:16px}
+*{box-sizing:border-box;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink)}
+.app{max-width:480px;margin:0 auto;padding:16px 14px 96px}
+.hidden{display:none!important}
+header{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 14px}
+h1{font-size:24px;margin:0}.station{color:var(--muted);font-size:14px;margin-top:2px}
+.station b{color:var(--ink);font-size:17px}
+select,input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.progress-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.progress-num{font-size:30px;font-weight:800}
+.bar{height:10px;background:var(--grey-bg);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>div{height:100%;background:var(--green);border-radius:99px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{border-radius:var(--radius);padding:14px;border:1px solid var(--line);background:#fff}
+.stat .n{font-size:28px;font-weight:800}.stat .t{color:var(--muted);font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}
+.missing{width:100%;text-align:right;cursor:pointer;background:var(--amber-bg);border:1.5px dashed var(--amber);border-radius:var(--radius);padding:16px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.missing .n{font-size:28px;font-weight:800;color:var(--amber)}
+.all-working{width:100%;padding:16px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.all-working:disabled{background:var(--grey)}
+.filters{display:flex;gap:8px;margin-bottom:12px}
+.filters button{flex:1;padding:11px 4px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:15px;cursor:pointer}
+.filters button.active{background:var(--ink);color:#fff}
+.eq{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:right;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:10px;font-size:17px}
+.eq .code{font-weight:800;font-size:19px}.eq .type{color:var(--muted);font-size:13px}
+.eq.unregistered{background:var(--amber-bg);border-color:var(--amber)}
+.badge{padding:6px 12px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap}
+.b-working{background:var(--green-bg);color:var(--green)}.b-fault{background:var(--red-bg);color:var(--red)}
+.b-overhaul{background:var(--orange-bg);color:var(--orange)}.b-standby{background:var(--grey-bg);color:var(--grey)}
+.b-none{background:#fff;color:var(--amber);border:1px dashed var(--amber)}
+.statcol{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right}
+.faultline{font-size:12.5px;color:var(--muted);line-height:1.35}
+.faultline.bad{color:var(--red);font-weight:800}
+.faultline.warn{color:var(--amber);font-weight:800}
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.status-btn{padding:22px 8px;border-radius:var(--radius);border:2px solid var(--line);background:#fff;font-size:19px;font-weight:800;cursor:pointer}
+.sel-working{background:var(--green)!important;border-color:var(--green)!important;color:#fff}
+.sel-fault{background:var(--red)!important;border-color:var(--red)!important;color:#fff}
+.sel-overhaul{background:var(--orange)!important;border-color:var(--orange)!important;color:#fff}
+.sel-standby{background:var(--grey)!important;border-color:var(--grey)!important;color:#fff}
+.fault-fields{background:var(--red-bg);border-radius:var(--radius);padding:4px 14px 14px;margin-top:14px}
+.switch-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.savebar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 14px}
+.savebar .inner{max-width:480px;margin:0 auto;display:flex;gap:10px}
+.save{flex:1;padding:16px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.back{padding:16px 20px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;font-size:16px;cursor:pointer}
+.toast{position:fixed;inset-inline:14px;bottom:92px;max-width:452px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+.toast button{background:none;border:0;color:#7ee2c0;font-size:16px;font-weight:800;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+<section id="view-summary">
+  <header><div><h1>ملخص المحطة</h1><div class="station"><b id="sum-code"></b> · <span id="sum-name"></span></div></div>
+  <div style="width:130px"><select id="station-select"></select></div></header>
+  <div class="card"><div class="progress-row"><div><div class="progress-num" id="sum-progress"></div>
+  <div class="station">حالة تسجيل المعدات اليوم</div></div><div class="progress-num" id="sum-pct"></div></div>
+  <div class="bar"><div id="sum-bar"></div></div></div>
+  <div class="grid" id="sum-stats"></div><div style="height:12px"></div>
+  <button class="missing" id="sum-missing"></button><div style="height:12px"></div>
+  <button class="all-working" id="btn-all">كله شغال ✓</button>
+  <h2 style="font-size:19px;margin:20px 2px 10px">قائمة المعدات</h2>
+  <div id="sum-list"></div>
+</section>
+
+<section id="view-register" class="hidden">
+  <header><div><h1>تسجيل حالة المعدة</h1><div class="station" id="reg-station"></div></div></header>
+  <div class="filters" id="filters">
+    <button data-filter="all">الكل</button><button data-filter="missing">لسه ما اتسجلش</button><button data-filter="fault">عطل</button>
+  </div>
+  <div id="reg-list"></div>
+  <div id="reg-form" class="hidden"><div class="card">
+    <div style="font-size:21px;font-weight:800" id="form-eq"></div>
+    <div class="station" id="form-eq-note"></div>
+    <label>المحطة الحالية</label><select id="form-station" disabled></select>
+    <label>حالة المعدة</label><div class="status-grid" id="status-grid"></div>
+    <div class="fault-fields hidden" id="fault-fields">
+      <label>سبب العطل</label>
+      <select id="form-cause"><option value="">اختر السبب…</option><option>ميكانيكي</option><option>كهربائي</option><option>خامة</option><option>تشغيل</option></select>
+      <div class="switch-row"><span>موقّف الشغل؟</span>
+      <select id="form-stopping" style="width:110px"><option value="no">لا</option><option value="yes">نعم</option></select></div>
+    </div>
+    <label>من الساعة</label><input type="time" lang="en-GB" id="form-from">
+    <label>ملاحظات (اختياري)</label><textarea id="form-notes" rows="2"></textarea>
+  </div></div>
+</section>
+</div>
+
+<div class="savebar hidden" id="savebar"><div class="inner">
+  <button class="back" id="btn-back">رجوع</button>
+  <button class="save hidden" id="btn-save">حفظ الحالة ✓</button>
+</div></div>
+<div class="toast hidden" id="toast"><span id="toast-text"></span><button id="btn-undo">تراجع</button></div>
+
+<script>
+"use strict";
+/* ============================================================
+   صفحة التنفيذ — ملف ثابت (GitHub Pages) بيكلم الـendpoint بتاع Apps Script.
+   نفس الشيتات ونفس القواعد: القراءة من Events، والكتابة حدث جديد كل مرة.
+   مفيش أي استدعاء مباشر من جوه Apps Script — الاتصال بـJSONP من ENDPOINT اللي تحت.
+   ============================================================ */
+
+var ACCESS_CODE = '';
+try { ACCESS_CODE = localStorage.getItem('zoser_eq_code') || ''; } catch(e){}
+
+var STATUSES={working:{label:"شغال",color:"var(--green)"},fault:{label:"عطل",color:"var(--red)"},
+ overhaul:{label:"عمرة",color:"var(--orange)"},standby:{label:"احتياطي",color:"var(--grey)"}};
+var TO_KEY={working:'شغال',fault:'عطل',overhaul:'عمرة',standby:'احتياطي'};
+var FROM_KEY={'شغال':'working','عطل':'fault','عمرة':'overhaul','احتياطي':'standby'};
+var FLEET='fleet';
+
+var DB={date:'',now:'',stations:[],equipment:[],events:[],jobs:{}};
+var station=FLEET, filter='all', selectedEq=null, selectedStatus=null, lastSaved=null, busy=false;
+const $=id=>document.getElementById(id);
+
+/* ---------- الاتصال بالسيرفر ---------- */
+/* لينك الـdeployment بتاع Apps Script. بدّله بواحدك:
+   Apps Script → Deploy → Manage deployments → Web app → copy الـURL (بينتهي بـ /exec) */
+var ENDPOINT = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
+
+/* الصفحة ملف ثابت، فمفيش اتصال مباشر — بنكلم الـendpoint بـJSONP:
+   بنحط <script src="ENDPOINT?api=...&p=...&callback=..."> والسيرفر بيرد باستدعاء دالة. */
+var __cbN = 0;
+function serverCall(fn,payload,ok,fail){
+  var bad = fail || function(m){ showToast('تعذر: '+m); };
+  if(!ENDPOINT || ENDPOINT.indexOf('PASTE_') === 0){ bad('حدد لينك الـendpoint في أول الصفحة'); return; }
+
+  var name = '__zsr' + (++__cbN) + '_' + Math.floor(Math.random()*1e9);
+  var script = document.createElement('script');
+  var finished = false, timer = null;
+
+  function clean(){
+    clearTimeout(timer);
+    try{ delete window[name]; }catch(e){ window[name] = null; }
+    if(script.parentNode) script.parentNode.removeChild(script);
+  }
+  timer = setTimeout(function(){
+    if(finished) return; finished = true; clean(); bad('السيرفر ماردش — جرّب تاني');
+  }, 25000);
+  window[name] = function(res){ if(finished) return; finished = true; clean(); ok(res); };
+  script.onerror = function(){ if(finished) return; finished = true; clean(); bad('مفيش اتصال بالسيرفر'); };
+
+  script.src = ENDPOINT + (ENDPOINT.indexOf('?') >= 0 ? '&' : '?')
+    + 'api=' + encodeURIComponent(fn)
+    + '&p=' + encodeURIComponent(JSON.stringify(payload || {}))
+    + '&callback=' + name
+    + '&_=' + Date.now();
+  document.head.appendChild(script);
+}
+function loadData(cb){
+  serverCall('getExec',{pass:ACCESS_CODE},function(res){
+    if(!res||res.error){ showToast((res&&res.error)||'تعذر تحميل البيانات'); return; }
+    DB=res;
+    DB.stations=DB.stations||[]; DB.equipment=DB.equipment||[]; DB.events=DB.events||[]; DB.jobs=DB.jobs||{};
+    /* السيرفر بيرجع الحالة بالعربي (شغال/عطل/عمرة/احتياطي) — الصفحة شغالة بمفاتيح إنجليزي */
+    DB.events.forEach(function(e){ e.status=FROM_KEY[e.status]||e.status; });
+    /* prev = آخر حدث قبل النهاردة، بيرجع من السيرفر بالعربي كمان */
+    Object.keys(DB.prev||{}).forEach(function(k){var q=DB.prev[k]; if(q&&q.status) q.status=FROM_KEY[q.status]||q.status;});
+    if(station!==FLEET&&DB.stations.indexOf(station)<0) station=DB.stations[0]||FLEET;
+    buildStationSelect();
+    if(cb) cb();
+  },function(m){ showToast('تعذر التحميل: '+m); });
+}
+
+/* ---------- الوقت والتاريخ بتوقيت القاهرة ---------- */
+function today(){ return DB.date || new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Cairo"}); }
+function nowTime(){
+  return new Date().toLocaleTimeString("en-GB",{timeZone:"Africa/Cairo",hour12:false}).slice(0,5);
+}
+function shortDate(k){
+  try{
+    var p=String(k||'').split('-');
+    return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'long'});
+  }catch(e){ return k||''; }
+}
+function arabicDate(k){
+  try{
+    var p=String(k||'').split('-');
+    return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+  }catch(e){ return k||''; }
+}
+
+/* ---------- أدوات ---------- */
+function esc(v){
+  return String(v===null||v===undefined?'':v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function minsOf(t){ var p=String(t||'').split(':'); return p.length<2?null:(+p[0])*60+(+p[1]); }
+function spanMins(a,b){
+  var x=minsOf(a), y=minsOf(b);
+  if(x===null||y===null) return 0;
+  if(y<=x) y+=1440;
+  return y-x;
+}
+function minsText(m){
+  var h=Math.floor(m/60), r=m%60;
+  return h+':'+(r<10?'0':'')+r;
+}
+function durText(from,to){
+  var a=minsOf(from), b=minsOf(to);
+  if(a===null||b===null) return '';
+  var d=b-a; if(d<0) d+=1440;
+  var h=Math.floor(d/60), m=d%60;
+  return h+':'+(m<10?'0':'')+m;
+}
+function dayDiff(a,b){
+  var x=String(a||'').split('-'), y=String(b||'').split('-');
+  if(x.length<3||y.length<3) return 0;
+  var d1=new Date(+x[0],+x[1]-1,+x[2]), d2=new Date(+y[0],+y[1]-1,+y[2]);
+  return Math.round((d2-d1)/86400000);
+}
+/* دقايق من (تاريخ+ساعة) لحد (تاريخ+ساعة) — بيعدي نص الليل وأكتر من يوم */
+function minsAcross(d1,t1,d2,t2){
+  var a=minsOf(t1), b=minsOf(t2);
+  if(a===null||b===null) return 0;
+  var m=dayDiff(d1,d2)*1440 + b - a;
+  return m<0?0:m;
+}
+function dayBefore(k){
+  var p=String(k||'').split('-'); if(p.length<3) return '';
+  var d=new Date(+p[0],+p[1]-1,+p[2]); d.setDate(d.getDate()-1);
+  var m=String(d.getMonth()+1), dd=String(d.getDate());
+  return d.getFullYear()+'-'+(m.length<2?'0':'')+m+'-'+(dd.length<2?'0':'')+dd;
+}
+
+/* ---------- الحالة الحالية = آخر حدث النهاردة ---------- */
+function lastToday(code){
+  var l=DB.events.filter(function(e){return e.code===code})
+                 .sort(function(a,b){return String(a.from).localeCompare(String(b.from))});
+  return l.length?l[l.length-1]:null;
+}
+function stationName(){
+  if(station===FLEET) return 'الأسطول';
+  return station;
+}
+function stationEquipment(){
+  if(station===FLEET){
+    return DB.equipment.filter(function(eq){
+      if(eq.station) return false;
+      var l=lastToday(eq.code);
+      return !l || !l.station || l.station===FLEET;
+    });
+  }
+  return DB.equipment.filter(function(eq){
+    if(eq.station===station) return true;
+    if(eq.station) return false;
+    var l=lastToday(eq.code);
+    return !!(l&&l.station===station);
+  });
+}
+
+/* ---------- سطر حالة العطل/العمرة على كل معدة ---------- */
+function faultLine(code){
+  var evs=DB.events.filter(function(e){return e.code===code})
+                   .sort(function(a,b){return String(a.from).localeCompare(String(b.from))});
+  var last=null;
+  for(var i=evs.length-1;i>=0;i--){
+    if(evs[i].status==='fault'||evs[i].status==='overhaul'){ last=evs[i]; break; }
+  }
+  var job=DB.jobs[code];
+  var orderTxt=job?(' · أمر '+job):' · بدون أمر شغل';
+
+  if(!last){
+    /* عطل اتقفل بالظبط 00:00 النهاردة: سطره من امبارح، ولسه مفيد نعرف إنه اتقفل امتى */
+    var p=(DB.prev||{})[code];
+    if(p && (p.status==='fault'||p.status==='overhaul') && p.to==='00:00'){
+      var dayLbl=(p.date===dayBefore(DB.date))?'امبارح':shortDate(p.date);
+      return { open:false, cls:'',
+        text:(p.status==='fault'?'عطل ':'عمرة ')+dayLbl+' '+p.from+'–00:00 · توقف '+durText(p.from,'00:00') };
+    }
+    return null;
+  }
+  if(!last.to){
+    var since=(DB.since||{})[code];
+    var start=last.from;
+    if(since&&last.from==='00:00'){
+      start=((since.date===dayBefore(DB.date))?'امبارح ':shortDate(since.date)+' ')+since.from;
+    }
+    return { open:true, cls:(last.status==='fault'?'bad':'warn'),
+             text:(last.status==='fault'?'عطل مفتوح من ':'عمرة من ')+start+orderTxt };
+  }
+  /* عطل بدأ قبل نص الليل واتقفل بعده: البداية الحقيقية جاية من السيرفر (since) */
+  if(last.from==='00:00'){
+    var s0=(DB.since||{})[code];
+    if(s0 && last.to){
+      var tot0=minsAcross(s0.date, s0.from, DB.date, last.to);
+      var kind=(last.status==='fault'?'عطل ':'عمرة ');
+      var head;
+      if(s0.date===dayBefore(DB.date)) head=kind+'امبارح '+s0.from+'–'+last.to;
+      else if(dayDiff(s0.date,DB.date)>1) head=kind+'من '+shortDate(s0.date)+' '+s0.from+' لـ'+shortDate(DB.date)+' '+last.to;
+      else head=kind+shortDate(s0.date)+' '+s0.from+'–'+last.to;
+      return { open:false, cls:'', text:head+' · توقف '+minsText(tot0) };
+    }
+    var pp=(DB.prev||{})[code];
+    if(pp && pp.from!=='00:00' && (pp.status==='fault'||pp.status==='overhaul') && pp.date===dayBefore(DB.date)){
+      var tot=spanMins(pp.from,last.to);   /* من بداية العطل لحد ما اتقفل، بالليالي */
+      return { open:false, cls:'',
+        text:(last.status==='fault'?'عطل ':'عمرة ')+'امبارح '+pp.from+'–'+last.to+' · توقف '+minsText(tot) };
+    }
+  }
+  return { open:false, cls:'', text:(last.status==='fault'?'عطل ':'عمرة ')+last.from+'–'+last.to+' · توقف '+durText(last.from,last.to) };
+}
+
+/* ---------- الرسم ---------- */
+function badge(eq, compact){
+  var ev=lastToday(eq.code);
+  if(!ev) return '<span class="badge b-none">ما اتسجلش</span>';
+  var k=STATUSES[ev.status]?ev.status:'working';
+  /* لو فيه سطر عطل/عمرة تحت، الشارة بتقول الحالة بس من غير تكرار الساعة */
+  return '<span class="badge b-'+k+'">'+STATUSES[k].label+(compact?'':' · '+ev.from)+'</span>';
+}
+function eqButton(eq){
+  var fl=faultLine(eq.code);
+  return '<button class="eq '+(lastToday(eq.code)?'':'unregistered')+'" data-eq="'+esc(eq.code)+'">'
+    +'<span><span class="code">'+esc(eq.code)+'</span><br><span class="type">'+esc(eq.type||'')+'</span></span>'
+    +'<span class="statcol">'+badge(eq,!!fl)
+    +(fl?'<span class="faultline'+(fl.cls?' '+fl.cls:'')+'">'+esc(fl.text)+'</span>':'')
+    +'</span></button>';
+}
+const sortMissingFirst=list=>[...list].sort((a,b)=>(lastToday(a.code)?1:0)-(lastToday(b.code)?1:0));
+function bindEq(root){
+  root.querySelectorAll("[data-eq]").forEach(function(b){
+    b.onclick=function(){
+      if($("view-register").classList.contains("hidden")) showRegister("all",b.dataset.eq);
+      else selectEquipment(b.dataset.eq);
+    };
+  });
+}
+function renderSummary(){
+  var list=stationEquipment(),reg=list.filter(function(eq){return !!lastToday(eq.code)}),missing=list.length-reg.length;
+  $("sum-code").textContent=stationName();
+  $("sum-name").textContent=arabicDate(today());
+  $("sum-progress").textContent="اتسجل "+reg.length+" من "+list.length;
+  var pct=list.length?Math.round(reg.length/list.length*100):0;
+  $("sum-pct").textContent=pct+"%";
+  $("sum-bar").style.width=pct+"%";
+  $("sum-stats").innerHTML=Object.keys(STATUSES).map(function(k){
+    var s=STATUSES[k];
+    var n=reg.filter(function(eq){return lastToday(eq.code).status===k}).length;
+    return '<div class="stat"><div class="n">'+n+'</div><div class="t"><span class="dot" style="background:'+s.color+'"></span>'+s.label+'</div></div>';
+  }).join("");
+  $("sum-missing").innerHTML='<span>لسه ما اتسجلش — اضغط للتسجيل</span><span class="n">'+missing+'</span>';
+  $("btn-all").disabled=missing===0||busy;
+  $("btn-all").textContent=missing?('كله شغال ✓ ('+missing+' لسه)'):'كله اتسجل ✓';
+  $("sum-list").innerHTML=list.length?sortMissingFirst(list).map(eqButton).join(""):'<div class="card" style="text-align:center;color:var(--muted)">مفيش معدات هنا</div>';
+  bindEq($("sum-list"));
+}
+function showRegister(f,code){
+  filter=f||"all";
+  $("view-summary").classList.add("hidden");
+  $("view-register").classList.remove("hidden");
+  $("savebar").classList.remove("hidden");
+  $("reg-station").textContent=stationName();
+  document.querySelectorAll("#filters button").forEach(function(b){b.classList.toggle("active",b.dataset.filter===filter)});
+  renderRegisterList();
+  if(code) selectEquipment(code); else closeForm();
+}
+function renderRegisterList(){
+  var list=stationEquipment();
+  if(filter==="missing") list=list.filter(function(eq){return !lastToday(eq.code)});
+  if(filter==="fault") list=list.filter(function(eq){var l=lastToday(eq.code);return l&&l.status==="fault"});
+  $("reg-list").innerHTML=list.length?sortMissingFirst(list).map(eqButton).join("")
+    :'<div class="card" style="text-align:center;color:var(--muted)">مفيش معدات في الفلتر ده</div>';
+  bindEq($("reg-list"));
+}
+function selectEquipment(code){
+  selectedEq=DB.equipment.filter(function(eq){return eq.code===code})[0]||null;
+  selectedStatus=null;
+  if(!selectedEq) return;
+  $("reg-form").classList.remove("hidden");
+  $("btn-save").classList.remove("hidden");
+  $("form-eq").textContent=selectedEq.code+" — "+(selectedEq.type||'');
+  var l=lastToday(code);
+  $("form-eq-note").textContent=l
+    ? ("آخر حالة: "+STATUSES[l.status].label+" من "+l.from+" — الحفظ هيضيف حدث جديد")
+    : "لسه ما اتسجلتش النهاردة";
+  buildStationSelect();
+  $("form-station").value=(station===FLEET?(l&&l.station&&l.station!==FLEET?l.station:FLEET):station);
+  $("form-station").disabled=(station!==FLEET);
+  $("form-from").value=nowTime();
+  $("form-notes").value="";
+  $("form-cause").value="";
+  $("form-stopping").value="no";
+  renderStatusButtons();
+  $("reg-form").scrollIntoView({behavior:"smooth"});
+}
+function closeForm(){
+  selectedEq=null; selectedStatus=null;
+  $("reg-form").classList.add("hidden");
+  $("btn-save").classList.add("hidden");
+}
+function renderStatusButtons(){
+  $("status-grid").innerHTML=Object.keys(STATUSES).map(function(k){
+    return '<button class="status-btn '+(selectedStatus===k?'sel-'+k:'')+'" data-status="'+k+'">'+STATUSES[k].label+'</button>';
+  }).join("");
+  $("status-grid").querySelectorAll("[data-status]").forEach(function(b){
+    b.onclick=function(){
+      var k=b.dataset.status;
+      /* شغال / احتياطي: مفيش بيانات إضافية، فالحفظ فوري */
+      if(k==="working"||k==="standby"){ selectedStatus=k; renderStatusButtons(); saveStatus(k); return; }
+      selectedStatus=k; renderStatusButtons();
+    };
+  });
+  $("fault-fields").classList.toggle("hidden",selectedStatus!=="fault");
+  $("btn-save").disabled=!selectedStatus||busy;
+  $("btn-save").style.opacity=(selectedStatus&&!busy)?"1":".5";
+}
+function buildStationSelect(){
+  var opts=DB.stations.map(function(s){return '<option value="'+s+'">'+s+'</option>'}).join("")
+    +'<option value="'+FLEET+'">الأسطول</option>';
+  $("station-select").innerHTML=opts;
+  $("station-select").value=station;
+  $("form-station").innerHTML=opts;
+}
+
+/* ---------- الحفظ ---------- */
+function saveStatus(k){
+  if(busy||!selectedEq) return;
+  var from=$("form-from").value||nowTime();
+  var cause=(k==="fault")?$("form-cause").value:"";
+  if(k==="fault"&&!cause){ alert("سبب العطل مطلوب"); return; }
+  var l=lastToday(selectedEq.code);
+  if(l&&from<=l.from){ alert("لازم تكون بعد "+l.from+" — آخر حدث للمعدة"); return; }
+
+  busy=true; renderStatusButtons();
+  serverCall('saveExecStatus',{
+    code:selectedEq.code, status:TO_KEY[k], from:from,
+    station: ($("form-station").value===FLEET?"":$("form-station").value),
+    cause:cause,
+    stopped:(k==="fault"&&$("form-stopping").value==="yes")?"نعم":"لا",
+    notes:$("form-notes").value.trim(),
+    pass:ACCESS_CODE
+  },function(res){
+    busy=false;
+    if(!res||!res.ok){ showToast((res&&res.message)||'تعذر الحفظ'); renderStatusButtons(); return; }
+    lastSaved=res.undo||null;
+    showToast(res.message||'اتسجلت');
+    loadData(function(){ closeForm(); renderRegisterList(); renderSummary(); });
+  },function(m){ busy=false; showToast('تعذر الحفظ: '+m); renderStatusButtons(); });
+}
+$("btn-save").onclick=function(){ if(selectedStatus) saveStatus(selectedStatus); };
+
+/* كله شغال: يسجل اللي لسه ما اتسجلش فقط، ولا يلمس أي حالة مسجلة */
+$("btn-all").onclick=function(){
+  if(busy) return;
+  var missing=stationEquipment().filter(function(eq){return !lastToday(eq.code)});
+  if(!missing.length) return;
+  busy=true; renderSummary();
+  serverCall('saveExecAllWorking',{
+    station:(station===FLEET?"":station), codes:missing.map(function(eq){return eq.code}), pass:ACCESS_CODE
+  },function(res){
+    busy=false;
+    if(!res||!res.ok){ showToast((res&&res.message)||'تعذر الحفظ'); renderSummary(); return; }
+    lastSaved=res.undo||null;
+    showToast(res.message||'اتسجلوا');
+    loadData(function(){ renderSummary(); });
+  },function(m){ busy=false; showToast('تعذر: '+m); renderSummary(); });
+};
+
+/* ---------- التراجع ---------- */
+function showToast(t){
+  $("toast-text").textContent=t;
+  $("btn-undo").style.display=lastSaved?"":"none";
+  $("toast").classList.remove("hidden");
+  clearTimeout(showToast.t);
+  showToast.t=setTimeout(function(){$("toast").classList.add("hidden")},6000);
+}
+$("btn-undo").onclick=function(){
+  if(!lastSaved||busy) return;
+  var u=lastSaved; lastSaved=null; busy=true;
+  serverCall('undoExec',{undo:u, pass:ACCESS_CODE},function(res){
+    busy=false;
+    if(!res||!res.ok){ showToast('تعذر التراجع'); return; }
+    loadData(function(){
+      renderSummary();
+      if(!$("view-register").classList.contains("hidden")) renderRegisterList();
+      showToast(res.message||'اترجع');
+    });
+  },function(m){ busy=false; showToast('تعذر التراجع: '+m); });
+};
+
+/* ---------- التنقل ---------- */
+$("sum-missing").onclick=function(){ showRegister("missing"); };
+document.querySelectorAll("#filters button").forEach(function(b){ b.onclick=function(){ showRegister(b.dataset.filter); }; });
+$("btn-back").onclick=function(){
+  closeForm();
+  $("view-register").classList.add("hidden");
+  $("savebar").classList.add("hidden");
+  $("view-summary").classList.remove("hidden");
+  loadData(function(){ renderSummary(); });
+};
+$("station-select").onchange=function(e){
+  station=e.target.value;
+  $("view-register").classList.add("hidden");
+  $("savebar").classList.add("hidden");
+  $("view-summary").classList.remove("hidden");
+  renderSummary();
+};
+
+buildStationSelect();
+renderSummary();
+loadData(function(){ renderSummary(); });
+
+</script>
+</body>
+</html>
