@@ -671,7 +671,10 @@ buildStationSelect();
 renderSummary();
 
 $("btn-code").onclick=function(){
-  var v=String($("code-input").value||'').replace(/\s+/g,'');
+  var v=String($("code-input").value||'')
+        .replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660);})
+        .replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0);})
+        .replace(/[\s\u200f\u200e]/g,'');
   if(!v){ $("code-err").textContent='اكتب الكود الأول'; return; }
   ACCESS_CODE=v; TOKEN='';
   try{ localStorage.setItem('zoser_eq_code',v); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
