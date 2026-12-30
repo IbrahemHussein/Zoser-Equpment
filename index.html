@@ -69,10 +69,38 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 .code-card input{text-align:center;font-size:22px;font-weight:800;letter-spacing:6px;margin-bottom:12px}
 .code-card button{width:100%;padding:15px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
 .code-err{color:var(--red);font-size:14px;font-weight:700;margin-top:10px;min-height:18px}
+.save:disabled{background:var(--grey);cursor:not-allowed}
+.skel{height:14px;border-radius:8px;background:linear-gradient(90deg,#eef1f4 25%,#e1e7ed 37%,#eef1f4 63%);background-size:400% 100%;animation:sk 1.2s ease infinite;margin:10px 0}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
+.loadbox{text-align:center}
+.loadbox .t{font-weight:800;font-size:17px}
+.loadbox .s{color:var(--muted);font-size:14px;margin-top:8px}
+.loadbox button{margin-top:12px;padding:12px 20px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:800;font-size:15px;cursor:pointer}
+#loading{text-align:center;color:var(--muted);font-weight:700;padding:34px 16px}
 </style>
 </head>
 <body>
 <div class="app">
+<div class="hidden" id="loading">
+  <div class="card loadbox">
+    <div class="t">جاري تحميل بيانات اليوم…</div>
+    <div class="s hidden" id="load-slow">لسه بنحمّل… اتأكد من النت</div>
+    <button class="hidden" id="btn-retry">إعادة المحاولة</button>
+  </div>
+  <div class="card">
+    <div class="skel" style="width:42%"></div>
+    <div class="skel" style="width:68%;height:26px"></div>
+    <div class="skel" style="width:100%;height:10px;margin-top:16px"></div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="skel" style="width:38%;height:22px"></div><div class="skel" style="width:60%"></div></div>
+    <div class="card"><div class="skel" style="width:38%;height:22px"></div><div class="skel" style="width:60%"></div></div>
+    <div class="card"><div class="skel" style="width:38%;height:22px"></div><div class="skel" style="width:60%"></div></div>
+    <div class="card"><div class="skel" style="width:38%;height:22px"></div><div class="skel" style="width:60%"></div></div>
+  </div>
+  <div class="card"><div class="skel" style="width:55%"></div></div>
+  <div class="card"><div class="skel" style="width:45%"></div></div>
+</div>
 <section id="view-code" class="hidden">
   <div class="code-card">
     <h2>كود الدخول</h2>
@@ -183,7 +211,11 @@ function loadData(cb){
   serverCall('getExec',{pass:ACCESS_CODE},function(res){
     if(!res||res.error){
       var em=String((res&&res.error)||'');
+      loadingNow=false;
+      $("loading").classList.add("hidden");
+      $("view-summary").classList.remove("hidden");
       if(em.indexOf('كود الدخول')>=0){ askCode('الكود غلط — جرّب تاني'); return; }
+      if(em.indexOf('محاولات')>=0){ askCode(em); return; }
       showToast(em||'تعذر تحميل البيانات'); return;
     }
     DB=res;
@@ -199,7 +231,11 @@ function loadData(cb){
     buildStationSelect();
     if(cb) cb();
   },function(m){
+    loadingNow=false;
+    $("loading").classList.add("hidden");
+    $("view-summary").classList.remove("hidden");
     if(String(m).indexOf('كود الدخول')>=0){ askCode('الكود غلط — جرّب تاني'); return; }
+    if(String(m).indexOf('محاولات')>=0){ askCode(String(m)); return; }
     showToast('تعذر التحميل: '+m);
   });
 }
@@ -215,10 +251,41 @@ function askCode(msg){
   $("code-err").textContent = msg||'';
   try{ $("code-input").value=''; $("code-input").focus(); }catch(e){}
 }
+var loadTimer=null, loadingNow=false;
 function startApp(){
+  if(loadingNow) return;                 /* مفيش طلبين تحميل في نفس الوقت */
+  loadingNow=true;
   $("view-code").classList.add("hidden");
-  $("view-summary").classList.remove("hidden");
-  loadData(function(){ renderSummary(); });
+  $("view-summary").classList.add("hidden");
+  $("loading").classList.remove("hidden");
+  $("load-slow").classList.add("hidden");
+  $("btn-retry").classList.add("hidden");
+  clearTimeout(loadTimer);
+  loadTimer=setTimeout(function(){
+    if(!$("loading").classList.contains("hidden")){
+      $("load-slow").classList.remove("hidden");
+      $("btn-retry").classList.remove("hidden");
+    }
+  },10000);
+  loadData(function(){
+    clearTimeout(loadTimer);
+    loadingNow=false;
+    $("loading").classList.add("hidden");
+    $("view-summary").classList.remove("hidden");
+    if(!DB.stations.length){
+      $("sum-code").textContent='';
+      $("sum-name").textContent=arabicDate(today());
+      $("sum-progress").textContent='مفيش محطات';
+      $("sum-pct").textContent='';
+      $("sum-bar").style.width='0%';
+      $("sum-stats").innerHTML='';
+      $("sum-missing").innerHTML='<span>ضيف المحطات في تاب Stations الأول</span><span class="n">0</span>';
+      $("btn-all").disabled=true;
+      $("sum-list").innerHTML='<div class="card" style="text-align:center;color:var(--muted)">مفيش محطات في تاب Stations — ضيفهم وبعدين اعمل refresh</div>';
+      return;
+    }
+    renderSummary();
+  });
 }
 
 /* ---------- الوقت والتاريخ بتوقيت القاهرة ---------- */
@@ -386,6 +453,7 @@ function bindEq(root){
   });
 }
 function renderSummary(){
+  if(!DB.stations.length) return;   /* البيانات لسه ما وصلتش — سيب شاشة التحميل */
   var list=stationEquipment(),reg=list.filter(function(eq){return !!lastToday(eq.code)}),missing=list.length-reg.length;
   $("sum-code").textContent=stationName();
   $("sum-name").textContent=arabicDate(today());
@@ -455,26 +523,31 @@ function renderStatusButtons(){
   $("status-grid").querySelectorAll("[data-status]").forEach(function(b){
     b.onclick=function(){
       var k=b.dataset.status;
-      /* شغال / احتياطي: مفيش بيانات إضافية، فالحفظ فوري */
-      if(k==="working"||k==="standby"){ selectedStatus=k; renderStatusButtons(); saveStatus(k); return; }
+      /* أي حالة: بتختار بس — الحفظ بزر «حفظ الحالة» عشان مفيش حالة تتكتب بالغلط */
       selectedStatus=k; renderStatusButtons();
     };
   });
   $("fault-fields").classList.toggle("hidden",selectedStatus!=="fault");
-  $("btn-save").disabled=!selectedStatus||busy;
-  $("btn-save").style.opacity=(selectedStatus&&!busy)?"1":".5";
+  updateSaveState();
+}
+function updateSaveState(){
+  var needCause=(selectedStatus==="fault")&&!String($("form-cause").value||"").trim();
+  var ok=!!selectedStatus&&!busy&&!needCause;
+  $("btn-save").disabled=!ok;
+  $("btn-save").style.opacity=ok?"1":".5";
 }
 function buildStationSelect(){
   if(LOCK){
-    $("station-select").innerHTML='<option value="'+LOCK+'">'+LOCK+'</option>';
+    var lo='<option value="'+esc(LOCK)+'">'+esc(LOCK)+'</option>';
+    $("station-select").innerHTML=lo;
     $("station-select").value=LOCK;
     $("station-select").disabled=true;
-    $("form-station").innerHTML='<option value="'+LOCK+'">'+LOCK+'</option>';
+    $("form-station").innerHTML=lo;
     $("form-station").value=LOCK;
     $("form-station").disabled=true;
     return;
   }
-  var opts=DB.stations.map(function(s){return '<option value="'+s+'">'+s+'</option>'}).join("")
+  var opts=DB.stations.map(function(s){return '<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join("")
     +'<option value="'+FLEET+'">الأسطول</option>';
   $("station-select").innerHTML=opts;
   $("station-select").value=station;
@@ -488,7 +561,8 @@ function saveStatus(k){
   var cause=(k==="fault")?$("form-cause").value:"";
   if(k==="fault"&&!cause){ alert("سبب العطل مطلوب"); return; }
   var l=lastToday(selectedEq.code);
-  if(l&&from<=l.from){ alert("لازم تكون بعد "+l.from+" — آخر حدث للمعدة"); return; }
+  /* استثناء قفل نص الليل: 00:00 مسموح دايمًا، والسيرفر هو اللي بيحكم لو مش سليم */
+  if(l&&from!=='00:00'&&from<=l.from){ alert("لازم تكون بعد "+l.from+" — آخر حدث للمعدة"); return; }
 
   busy=true; renderStatusButtons();
   serverCall('saveExecStatus',{
@@ -576,6 +650,9 @@ $("btn-code").onclick=function(){
   $("code-err").textContent='';
   startApp();
 };
+$("btn-retry").onclick=function(){ startApp(); };
+$("form-cause").addEventListener('input',updateSaveState);
+$("form-cause").addEventListener('change',updateSaveState);
 $("code-input").addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $("btn-code").click(); } });
 
 if(ACCESS_CODE){ startApp(); } else { askCode(''); }
