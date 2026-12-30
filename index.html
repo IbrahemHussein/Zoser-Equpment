@@ -63,7 +63,8 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 .moved{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:10px;font-size:13px;color:var(--muted);line-height:1.5}
 .moved b{color:var(--ink)}
 .searchrow{display:flex;gap:8px}
-.searchrow input{flex:1}
+.searchrow input{flex:1;min-width:0}
+.searchrow select{max-width:46%}
 .switch-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
 .savebar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 14px}
 .savebar .inner{max-width:480px;margin:0 auto;display:flex;gap:10px}
@@ -133,6 +134,7 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
     <button class="back" id="btn-open-add" style="flex:1">إضافة معدة</button>
     <button class="back" id="btn-open-move" style="flex:1">نقل معدة</button>
   </div>
+  <button class="back" id="btn-switch" style="width:100%;margin-top:10px;font-size:14px;color:var(--muted)">تغيير الكود</button>
 </section>
 
 <section id="view-add" class="hidden">
@@ -782,6 +784,10 @@ function stationOpts_(){
   return list.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
 }
 /* شاشة إضافة معدة — معدات جديدة بس، مالهاش علاقة بالنقل */
+function addReady_(){
+  return !!String($("add-code").value||'').trim() && !!$("add-type").value && !!$("add-station").value;
+}
+function syncAddBtn_(){ $("btn-add-eq").disabled=!addReady_(); }
 function openAdd(){
   hideViews_();
   $("view-add").classList.remove("hidden");
@@ -791,7 +797,12 @@ function openAdd(){
   if(LOCK){ $("add-station").value=LOCK; $("add-station").disabled=true; }
   else { $("add-station").disabled=false; }
   $("add-code").value=''; $("add-license").value=''; $("add-model").value=''; $("add-driver").value=''; $("add-type").value='';
+  syncAddBtn_();
 }
+["add-code","add-type","add-station"].forEach(function(id){
+  $(id).addEventListener('input',syncAddBtn_);
+  $(id).addEventListener('change',syncAddBtn_);
+});
 /* شاشة نقل معدة — تعديل محطة معدة موجودة + سطر تتبع */
 function openMove(){
   hideViews_();
@@ -805,6 +816,7 @@ function openMove(){
   var firstOther=null;
   for(var si=0; si<allSt.length; si++){ if(allSt[si]!==curFrom){ firstOther=allSt[si]; break; } }
   $("move-station").value=firstOther||allSt[0]||'';
+  $("btn-move-eq").disabled=!$("move-code").value;
   $("mv-search").value='';
   $("mv-reason").value='';
   mvRefreshCodes();
@@ -823,6 +835,7 @@ function afterManage(msg){
   showToast(msg||'تم');
   loadData(function(){ backToSummary_(); });
 }
+$("btn-switch").onclick=function(){ askCode(''); };
 $("btn-open-add").onclick=function(){ openAdd(); };
 $("btn-open-move").onclick=function(){ openMove(); };
 $("btn-add-back").onclick=function(){ backToSummary_(); };
@@ -844,7 +857,7 @@ $("btn-add-eq").onclick=function(){
 };
 $("mv-from").addEventListener('change',function(){ $("mv-search").value=''; mvRefreshCodes(); });
 $("mv-search").addEventListener('input',mvRefreshCodes);
-$("move-code").addEventListener('change',mvRefreshWarn);
+$("move-code").addEventListener('change',function(){ $("btn-move-eq").disabled=!$("move-code").value; mvRefreshWarn(); });
 $("move-station").addEventListener('change',mvRefreshWarn);
 $("btn-move-eq").onclick=function(){
   var code=$("move-code").value, station=$("move-station").value, from=$("mv-from").value;
