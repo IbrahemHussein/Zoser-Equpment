@@ -780,13 +780,16 @@ function backToSummary_(){
   renderSummary();
 }
 function stationOpts_(){
-  return DB.stations.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
+  var list=(DB.allStations&&DB.allStations.length)?DB.allStations:DB.stations;
+  return list.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
 }
 /* شاشة إضافة معدة — معدات جديدة بس، مالهاش علاقة بالنقل */
 function openAdd(){
   hideViews_();
   $("view-add").classList.remove("hidden");
-  $("add-station").innerHTML=stationOpts_();
+  $("add-station").innerHTML=(LOCK
+    ? '<option value="'+esc(LOCK)+'">'+esc(LOCK)+'</option>'
+    : stationOpts_());
   if(LOCK){ $("add-station").value=LOCK; $("add-station").disabled=true; }
   else { $("add-station").disabled=false; }
   $("add-code").value=''; $("add-license").value=''; $("add-model").value=''; $("add-driver").value=''; $("add-type").value='';
@@ -799,7 +802,11 @@ function openMove(){
   $("move-station").innerHTML=stationOpts_();
   if(LOCK){ $("mv-from").value=LOCK; $("mv-from").disabled=true; }
   else { $("mv-from").disabled=false; $("mv-from").value=DB.stations[0]||''; }
-  $("move-station").value=DB.stations[1]||DB.stations[0]||'';
+  var allSt=(DB.allStations&&DB.allStations.length)?DB.allStations:DB.stations;
+  var curFrom=$("mv-from").value;
+  var firstOther=null;
+  for(var si=0; si<allSt.length; si++){ if(allSt[si]!==curFrom){ firstOther=allSt[si]; break; } }
+  $("move-station").value=firstOther||allSt[0]||'';
   $("mv-search").value='';
   $("mv-reason").value='';
   mvRefreshCodes();
