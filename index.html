@@ -142,7 +142,7 @@ var FROM_KEY={'شغال':'working','عطل':'fault','عمرة':'overhaul','اح�
 var FLEET='fleet';
 
 var DB={date:'',now:'',stations:[],equipment:[],events:[],jobs:{}};
-var station=FLEET, filter='all', selectedEq=null, selectedStatus=null, lastSaved=null, busy=false;
+var station=FLEET, LOCK='', filter='all', selectedEq=null, selectedStatus=null, lastSaved=null, busy=false;
 const $=id=>document.getElementById(id);
 
 /* ---------- الاتصال بالسيرفر ---------- */
@@ -188,6 +188,9 @@ function loadData(cb){
     }
     DB=res;
     DB.stations=DB.stations||[]; DB.equipment=DB.equipment||[]; DB.events=DB.events||[]; DB.jobs=DB.jobs||{};
+    /* كود محطة = الصفحة مقفولة على محطته بس */
+    LOCK = String(res.lock||'');
+    if(LOCK){ station=LOCK; }
     /* السيرفر بيرجع الحالة بالعربي (شغال/عطل/عمرة/احتياطي) — الصفحة شغالة بمفاتيح إنجليزي */
     DB.events.forEach(function(e){ e.status=FROM_KEY[e.status]||e.status; });
     /* prev = آخر حدث قبل النهاردة، بيرجع من السيرفر بالعربي كمان */
@@ -462,6 +465,15 @@ function renderStatusButtons(){
   $("btn-save").style.opacity=(selectedStatus&&!busy)?"1":".5";
 }
 function buildStationSelect(){
+  if(LOCK){
+    $("station-select").innerHTML='<option value="'+LOCK+'">'+LOCK+'</option>';
+    $("station-select").value=LOCK;
+    $("station-select").disabled=true;
+    $("form-station").innerHTML='<option value="'+LOCK+'">'+LOCK+'</option>';
+    $("form-station").value=LOCK;
+    $("form-station").disabled=true;
+    return;
+  }
   var opts=DB.stations.map(function(s){return '<option value="'+s+'">'+s+'</option>'}).join("")
     +'<option value="'+FLEET+'">الأسطول</option>';
   $("station-select").innerHTML=opts;
