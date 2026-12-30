@@ -63,10 +63,25 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 .back{padding:16px 20px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;font-size:16px;cursor:pointer}
 .toast{position:fixed;inset-inline:14px;bottom:92px;max-width:452px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
 .toast button{background:none;border:0;color:#7ee2c0;font-size:16px;font-weight:800;cursor:pointer}
+.code-card{max-width:360px;margin:70px auto;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;text-align:center}
+.code-card h2{font-size:20px;margin:0 0 6px}
+.code-card p{color:var(--muted);font-size:14px;margin:0 0 16px;line-height:1.5}
+.code-card input{text-align:center;font-size:22px;font-weight:800;letter-spacing:6px;margin-bottom:12px}
+.code-card button{width:100%;padding:15px;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+.code-err{color:var(--red);font-size:14px;font-weight:700;margin-top:10px;min-height:18px}
 </style>
 </head>
 <body>
 <div class="app">
+<section id="view-code" class="hidden">
+  <div class="code-card">
+    <h2>كود الدخول</h2>
+    <p>اكتب الكود مرة واحدة، وهيفضل محفوظ على الجهاز ده.</p>
+    <input id="code-input" type="tel" inputmode="numeric" autocomplete="off" placeholder="••••">
+    <button id="btn-code">دخول</button>
+    <div class="code-err" id="code-err"></div>
+  </div>
+</section>
 <section id="view-summary">
   <header><div><h1>ملخص المحطة</h1><div class="station"><b id="sum-code"></b> · <span id="sum-name"></span></div></div>
   <div style="width:130px"><select id="station-select"></select></div></header>
@@ -166,7 +181,11 @@ function serverCall(fn,payload,ok,fail){
 }
 function loadData(cb){
   serverCall('getExec',{pass:ACCESS_CODE},function(res){
-    if(!res||res.error){ showToast((res&&res.error)||'تعذر تحميل البيانات'); return; }
+    if(!res||res.error){
+      var em=String((res&&res.error)||'');
+      if(em.indexOf('كود الدخول')>=0){ askCode('الكود غلط — جرّب تاني'); return; }
+      showToast(em||'تعذر تحميل البيانات'); return;
+    }
     DB=res;
     DB.stations=DB.stations||[]; DB.equipment=DB.equipment||[]; DB.events=DB.events||[]; DB.jobs=DB.jobs||{};
     /* السيرفر بيرجع الحالة بالعربي (شغال/عطل/عمرة/احتياطي) — الصفحة شغالة بمفاتيح إنجليزي */
@@ -176,7 +195,27 @@ function loadData(cb){
     if(station!==FLEET&&DB.stations.indexOf(station)<0) station=DB.stations[0]||FLEET;
     buildStationSelect();
     if(cb) cb();
-  },function(m){ showToast('تعذر التحميل: '+m); });
+  },function(m){
+    if(String(m).indexOf('كود الدخول')>=0){ askCode('الكود غلط — جرّب تاني'); return; }
+    showToast('تعذر التحميل: '+m);
+  });
+}
+
+/* ---------- شاشة كود الدخول ---------- */
+function askCode(msg){
+  ACCESS_CODE='';
+  try{ localStorage.removeItem('zoser_eq_code'); }catch(e){}
+  $("view-summary").classList.add("hidden");
+  $("view-register").classList.add("hidden");
+  $("savebar").classList.add("hidden");
+  $("view-code").classList.remove("hidden");
+  $("code-err").textContent = msg||'';
+  try{ $("code-input").value=''; $("code-input").focus(); }catch(e){}
+}
+function startApp(){
+  $("view-code").classList.add("hidden");
+  $("view-summary").classList.remove("hidden");
+  loadData(function(){ renderSummary(); });
 }
 
 /* ---------- الوقت والتاريخ بتوقيت القاهرة ---------- */
@@ -516,7 +555,18 @@ $("station-select").onchange=function(e){
 
 buildStationSelect();
 renderSummary();
-loadData(function(){ renderSummary(); });
+
+$("btn-code").onclick=function(){
+  var v=String($("code-input").value||'').replace(/\s+/g,'');
+  if(!v){ $("code-err").textContent='اكتب الكود الأول'; return; }
+  ACCESS_CODE=v;
+  try{ localStorage.setItem('zoser_eq_code',v); }catch(e){}
+  $("code-err").textContent='';
+  startApp();
+};
+$("code-input").addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $("btn-code").click(); } });
+
+if(ACCESS_CODE){ startApp(); } else { askCode(''); }
 
 </script>
 </body>
