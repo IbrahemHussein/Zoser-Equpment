@@ -10,8 +10,8 @@
   JSONP عن طريق serverCall، ونفس مفاتيح localStorage (zoser_eq_code / zoser_eq_tok)
   عشان الكود اللي اتكتب في التطبيق ما يتطلبش تاني.
 
-  الصفحة بتفتح من غير إدخال كود: بتدخل لوحدها بكود الماستر (MANAGER_CODE تحت) وتاخد توكن.
-  شاشة الكود مش بتظهر غير لو الكود اتغير أو المحاولات خلصت.
+  الصفحة محتاجة كود دور مدير الصيانة: بيتكتب مرة واحدة، والتوكن بيتحفظ في localStorage.
+  لو السيرفر رفض الدور أو الكود، بيتشال التوكن وبترجع شاشة الكود برسالة عربية.
 
   الشاشة الأولى: كل المعدات اللي حالتها «عطل» أو «عمرة» (من getBoard) — الأحدث توقفاً الأول.
     السطر اللي عليه أمر شغل مفتوح بيفتح الأمر، واللي ماعليهوش بيفتح نموذج صغير
@@ -133,6 +133,13 @@ body.jo-open .app{padding-bottom:168px}
 .jo-btn.move{border-color:var(--amber);color:var(--amber);background:var(--amber-bg)}
 .jo-btn.supply{border-color:var(--orange);color:var(--orange);background:var(--orange-bg)}
 .jo-btn.new{border-color:var(--ink);color:var(--ink)}
+/* خانة كمية الإضافة في نتايج البحث (قبل الإضافة) */
+.jo-addq{display:flex;align-items:center;gap:8px;width:100%}
+.jo-addq .lbl{font-size:13px;color:var(--muted);font-weight:700}
+.jo-addq .stp{display:flex;align-items:center;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fff}
+.jo-addq .stp button{width:36px;height:36px;border:0;background:#fff;font-size:19px;font-weight:800;color:var(--ink);cursor:pointer;font-family:inherit;line-height:1}
+.jo-addq .stp button:disabled{color:var(--grey);cursor:not-allowed}
+.jo-addq .stp input{width:56px;height:36px;border:0;border-inline:1px solid var(--line);border-radius:0;text-align:center;font-size:16px;font-weight:800;padding:0;background:#fff}
 .jo-pickrow{display:flex;gap:8px;width:100%}
 .jo-pickrow select{flex:1;min-width:0;padding:10px 8px;font-size:14px}
 .jo-st{padding:5px 10px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap}
@@ -165,6 +172,35 @@ body.jo-open .toast{bottom:176px}
 .jo-row-jo{font-weight:800;font-size:14px}
 .jo-form select{margin-bottom:0}
 .jo-count{margin-bottom:12px}
+.jo-group{padding:14px}
+.jo-sub{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:10px}
+.jo-sub-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jo-sub-id{font-weight:800;font-size:14.5px}
+.jo-sub-qty{font-size:13.5px;color:var(--muted);font-weight:700}
+.jo-sub .jo-meta{margin:7px 0 8px}
+.jo-batchform{background:#fff;border:1px dashed var(--ink);border-radius:12px;padding:12px;margin-top:10px}
+.jo-batchform label{margin-top:8px}
+.jo-batchform .row2{display:flex;gap:8px}
+.jo-batchform .row2>*{flex:1}
+.jo-batchform .acts{display:flex;gap:8px;margin-top:10px}
+.jo-addbatch{width:100%;margin-top:10px}
+.warn-soft{background:var(--amber-bg);border:1px solid #f0e2bb;color:var(--amber);border-radius:10px;padding:8px 10px;margin-top:9px;font-size:13px;font-weight:700}
+.sug-title{font-size:13px;color:var(--muted);font-weight:700;margin:12px 0 6px}
+.sug-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:right;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;font-family:inherit}
+.sug-item .n{display:block;font-weight:800;font-size:15px}
+.sug-item .c{display:block;color:var(--muted);font-size:12.5px;font-weight:700;margin-top:3px}
+.sug-empty{font-size:13px;color:var(--muted);margin:10px 0 4px}
+.sug-item .av{font-size:12px;color:var(--muted);font-weight:700}
+.jo-btn:disabled,.sug-item:disabled{opacity:.55;cursor:not-allowed}
+.pr-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pr-id{font-weight:800;font-size:18px}
+.pr-state{margin-top:8px;font-size:14px;color:var(--muted);line-height:1.5}
+.pr-state b{color:var(--ink)}
+.pr-batch{border-top:1px solid var(--line);padding:10px 0 2px;margin-top:10px}
+.pr-batch-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14.5px}
+.pr-batch-id{font-weight:800}
+.pr-batch-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.pr-note{white-space:pre-line;font-size:13px;color:var(--muted);line-height:1.6;margin-top:10px}
 
 </style>
 </head>
@@ -234,6 +270,9 @@ body.jo-open .toast{bottom:176px}
       <div class="jo-desc" id="jo-desc"></div>
     </div>
 
+    <h2 class="jo-h2">طلب التوريد</h2>
+    <div id="jo-pr"></div>
+
     <h2 class="jo-h2">قطع الغيار</h2>
     <div class="searchrow">
       <input id="jo-q" placeholder="ابحث باسم القطعة أو الكود…" autocomplete="off">
@@ -282,16 +321,13 @@ try { ACCESS_CODE = localStorage.getItem('zoser_eq_code') || ''; TOKEN = localSt
 
 var ENDPOINT = 'https://script.google.com/macros/s/AKfycbyNHGaSlT6uho_qABN279m_Hi1kIsYeZYSWLRoDXN5jC3_HaIR1dvuZnduTyKzdre00/exec';
 
-/* كود الماستر — الصفحة دي لمدير الصيانة.
-   الكود مكتوب جوه الصفحة عشان الصفحة تفتح من غير إدخال، وأي حد معاه لينك
-   الصفحة يقدر يفتحها على طول. يتشال من هنا وقت ما نضيف الصلاحيات في المرحلة ٤. */
-var MANAGER_CODE = '2468';
 
 /* قائمة أسباب العطل — نفس قايمة التطبيق (REASONS في Code.gs) */
 var REASONS = ['ميكانيكي','كهربائي','خامة','تشغيل'];
 
 var JO = { id:'', data:null, items:null, q:'', pick:{}, busy:false, timer:null,
-           board:null, filter:'all', search:'', formCode:'', autoTried:false };
+           board:null, filter:'all', search:'', formCode:'', qtyOf:{}, batchFor:'', sugTimer:null,
+           sug:{q:'',items:null,done:false,seq:0}, searchSeq:0 };
 var loadTimer = null;
 const $ = id => document.getElementById(id);
 
@@ -300,7 +336,7 @@ var __cbN = 0;
 /* أي رسالة من السيرفر معناها إن الجلسة مش جلسة مدير (زي «الصفحة القديمة للمدير بس») */
 function managerErr(m){
   var s=String(m||'');
-  return s.indexOf('للمدير')>=0 || s.indexOf('المدير')>=0;
+  return s.indexOf('للمدير')>=0 || s.indexOf('المدير')>=0 || s.indexOf('مدير الصيانة')>=0;
 }
 /* كود الدخول غلط أو المحاولات خلصت */
 function codeErr(m){
@@ -326,10 +362,10 @@ function serverCall(fn,payload,ok,fail){
   }, 25000);
   window[name] = function(res){
     if(finished) return; finished = true; clean();
-    /* جلسة كود محطة: السيرفر بيرفضها — نمسح الكود ونعيد المحاولة بكود الماستر */
+    /* الدور مش دور مدير الصيانة: نمسح التوكن ونرجع لشاشة الكود */
     if(res && (managerErr(res.error) || managerErr(res.message))){ managerLock(); return; }
-    /* كود الدخول اتغير أو المحاولات خلصت — شاشة الكود */
-    if(res && (codeErr(res.error) || codeErr(res.message))){ codeLock('كود الماستر اتغير — ادخل الكود الجديد'); return; }
+    /* كود الدخول غلط أو المحاولات خلصت — شاشة الكود */
+    if(res && (codeErr(res.error) || codeErr(res.message))){ codeLock('الكود غلط — ادخل كود مدير الصيانة'); return; }
     if(res&&res.token){ TOKEN=res.token; try{ localStorage.setItem('zoser_eq_tok',TOKEN); }catch(e){} }
     ok(res);
   };
@@ -387,29 +423,21 @@ function askCode(msg){
   $('code-err').textContent = msg||'';
   try{ $('code-input').value=''; $('code-input').focus(); }catch(e){}
 }
-/* السيرفر رفض الجلسة (كود محطة): نمسح التوكن ونعيد المحاولة بكود الماستر مرة واحدة،
-   ولو فشل تاني نعرض شاشة الكود كاحتياطي */
+/* السيرفر رفض الجلسة (الدور مش دور مدير الصيانة): نمسح التوكن ونرجع لشاشة الكود */
 function managerLock(){
   JO.board=null; JO.data=null; JO.items=null; JO.formCode=''; JO.search=''; JO.filter='all';
   clearTimeout(loadTimer); clearTimeout(JO.timer);
   ACCESS_CODE=''; TOKEN='';
   try{ localStorage.removeItem('zoser_eq_code'); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
-  if(!JO.autoTried && MANAGER_CODE){
-    JO.autoTried=true;
-    ACCESS_CODE=MANAGER_CODE;
-    loadBoard();
-    return;
-  }
-  askCode('الصفحة دي للمدير — ادخل بكود الماستر');
+  askCode('الصفحة دي لدور مدير الصيانة — ادخل كود مدير الصيانة');
 }
-/* كود الدخول اتغير أو المحاولات خلصت: شاشة الكود كاحتياطي */
+/* كود الدخول غلط أو المحاولات خلصت: شاشة الكود */
 function codeLock(msg){
   clearTimeout(loadTimer); clearTimeout(JO.timer);
-  askCode(msg||'كود الماستر اتغير — ادخل الكود الجديد');
+  askCode(msg||'الكود غلط — ادخل كود مدير الصيانة');
 }
 function start(){
-  /* الصفحة بتفتح من غير إدخال: لو مفيش توكن بنحاول بكود الماستر المكتوب فوق */
-  if(!TOKEN && !ACCESS_CODE) ACCESS_CODE=MANAGER_CODE;
+  if(!TOKEN && !ACCESS_CODE){ askCode(''); return; }
   loadBoard();
 }
 
@@ -596,7 +624,7 @@ function joOpenOrder(code){
 
 /* ---------- أمر شغل ---------- */
 function openJob(id){
-  JO.id=id; JO.data=null; JO.items=null; JO.q=''; JO.pick={}; JO.busy=false;
+  JO.id=id; JO.data=null; JO.items=null; JO.q=''; JO.pick={}; JO.busy=false; JO.batchFor='';
   clearTimeout(JO.timer);
   showView('job');
   var u=findUnitByJob(id)||{};
@@ -651,6 +679,12 @@ function joLineOf_(code){
   for(var i=0;i<list.length;i++){ if(list[i].code===code) return list[i]; }
   return null;
 }
+/* السطر بقى بيتعرف برقم صفه في الشيت — نفس الكود ممكن يكون على أكتر من سطر */
+function joLineByRow_(row){
+  var list=(JO.data&&JO.data.lines)||[];
+  for(var i=0;i<list.length;i++){ if(String(list[i].row)===String(row)) return list[i]; }
+  return null;
+}
 function joStateCls(st){
   if(st==='محجوز') return 'st-res';
   if(st==='قيد النقل') return 'st-move';
@@ -674,41 +708,141 @@ function renderJob(){
   } else {
     $('jo-desc').classList.add('hidden');
   }
+  renderPr();
   renderLines();
   renderCounter();
   renderClose();
 }
-function renderLines(){
+function joGroups(){
   var lines=(JO.data&&JO.data.lines)||[];
-  if(!lines.length){
+  var order=[], map={};
+  lines.forEach(function(l){
+    var k=String(l.code||'');
+    if(!map[k]){ map[k]={code:k,name:l.name||k,lines:[]}; order.push(k); }
+    map[k].lines.push(l);
+  });
+  return order.map(function(k){ return map[k]; });
+}
+function groupStats(g){
+  var t={qty:0,installed:0,supply:0,received:0,reserved:0,hasSupply:false};
+  (g.lines||[]).forEach(function(l){
+    if(String(l.state||'')==='ملغي') return;
+    t.qty+=joNum(l.qty);
+    t.installed+=joNum(l.installed);
+    if(l.source==='توريد'){
+      t.hasSupply=true;
+      if(l.arrived) t.received+=joNum(l.received); else t.supply+=joNum(l.waiting);
+    } else {
+      t.reserved+=joNum(l.waiting);
+    }
+  });
+  return t;
+}
+function lineSubHtml(l){
+  var q=joNum(l.qty), inst=joNum(l.installed), rec=joNum(l.received), wait=joNum(l.waiting);
+  var from=String(l.fromStation||'');
+  var attrs=' data-row="'+esc(String(l.row||''))+'" data-code="'+esc(l.code)+'" data-source="'+esc(l.source||'')+'" data-from="'+esc(from)+'"';
+  var label=l.source==='توريد' ? (l.batch||'دفعة') : (l.source+(from?' · '+from:''));
+  return '<div class="jo-sub">'
+    +'<div class="jo-sub-top"><span class="jo-sub-id ltr">'+esc(label)+'</span>'
+    +'<span class="jo-st '+joStateCls(l.state)+'">'+esc(l.state||'')+'</span></div>'
+    +'<div class="jo-meta">'
+    +'<span class="jo-sub-qty">الكمية <span class="ltr">'+joFmt(q)+'</span></span>'
+    +(l.source!=='توريد'?'<span class="jo-tag">'+esc(l.source||'')+'</span>':'')
+    +(l.eta?'<span class="jo-tag">متوقع '+esc(l.eta)+'</span>':'')
+    +(l.arrivedAt?'<span class="jo-tag">وصل '+esc(l.arrivedAt)+'</span>':'')
+    +(rec>0?'<span class="jo-tag">مستلم '+joFmt(rec)+'</span>':'')
+    +(wait>0&&l.source==='توريد'?'<span class="jo-tag">مستني '+joFmt(wait)+'</span>':'')
+    +(inst>0?'<span class="jo-tag">اتركب '+joFmt(inst)+'</span>':'')
+    +'</div>'
+    +'<div class="jo-line-ctl">'
+    +'<div class="jo-qty">'
+    +'<button data-act="dec"'+attrs+(q<=1?' disabled':'')+' aria-label="تقليل الكمية">-</button>'
+    +'<span class="n ltr">'+joFmt(q)+'</span>'
+    +'<button data-act="inc"'+attrs+' aria-label="زيادة الكمية">+</button>'
+    +'</div>'
+    +(inst>0?'':'<button class="jo-del" data-act="del"'+attrs+'>شيل</button>')
+    +'</div>'
+    +lineActs_(l,attrs)
+    +'</div>';
+}
+/* تحذير غير مانع: الرصيد في مخزن المحطة كافي — مرة واحدة على مستوى الاحتياج */
+function supplyWarnHtml(g,t){
+  if(!t.hasSupply) return '';
+  var stk=(JO.data&&JO.data.stock&&JO.data.stock.byCode)||{};
+  var sh=stk[g.code];
+  if(!sh) return '';
+  var need=joNum(t.qty), av=joNum(sh.available);
+  /* التحذير بس لما الرصيد يكفي أو يزيد عن المطلوب — والأرقام بتتحسب من الكميات الحالية كل تحميل */
+  if(!(need>0 && av>=need)) return '';
+  return '<div class="warn-soft">متاح في '+esc(sh.station||'')+': '+joFmt(av)
+    +' — الرصيد يكفي، التوريد مسموح</div>';
+}
+function batchFormHtml(g){
+  return '<div class="jo-batchform">'
+    +'<label>كمية الدفعة الجديدة</label><input type="number" inputmode="numeric" min="1" step="1" id="jo-bqty" value="1" class="ltr">'
+    +'<label>وصول متوقع</label><input type="date" id="jo-beta" class="ltr">'
+    +'<div class="acts">'
+    +'<button class="jo-btn new" data-act="addbatch-save" data-code="'+esc(g.code)+'" style="flex:1">تأكيد الدفعة</button>'
+    +'<button class="jo-btn" data-act="addbatch-cancel">إلغاء</button>'
+    +'</div></div>';
+}
+function groupHtml(g){
+  var t=groupStats(g);
+  var h='<div class="jo-item jo-group">'
+    +'<div class="jo-item-top"><div><div class="jo-item-name">'+esc(g.name||g.code)+'</div>'
+    +'<div class="jo-item-code ltr">'+esc(g.code)+'</div></div>'
+    +'<span class="jo-tag">احتياج <span class="ltr">'+joFmt(t.qty)+'</span></span></div>'
+    +'<div class="jo-meta">'
+    +(t.supply>0?'<span class="jo-tag">قيد التوريد '+joFmt(t.supply)+'</span>':'')
+    +(t.received>0?'<span class="jo-tag">وصل '+joFmt(t.received)+'</span>':'')
+    +(t.reserved>0?'<span class="jo-tag">محجوز '+joFmt(t.reserved)+'</span>':'')
+    +(t.installed>0?'<span class="jo-tag">اتركب '+joFmt(t.installed)+'</span>':'')
+    +'</div>'
+    +supplyWarnHtml(g,t)
+    +g.lines.map(lineSubHtml).join('');
+  if(t.hasSupply){
+    h+= (JO.batchFor===g.code)
+      ? batchFormHtml(g)
+      : '<button class="jo-btn new jo-addbatch" data-act="addbatch" data-code="'+esc(g.code)+'">إضافة دفعة لنفس الاحتياج</button>';
+  }
+  h+='</div>';
+  return h;
+}
+function renderLines(){
+  var gs=joGroups();
+  if(!gs.length){
     $('jo-lines').innerHTML='<div class="card" style="text-align:center;color:var(--muted)">مفيش قطع على أمر الشغل لسه</div>';
     return;
   }
-  $('jo-lines').innerHTML=lines.map(function(l){
-    var q=joNum(l.qty), inst=joNum(l.installed);
-    var from=String(l.fromStation||'');
-    return '<div class="jo-item">'
-      +'<div class="jo-item-top"><div><div class="jo-item-name">'+esc(l.name||l.code)+'</div>'
-      +'<div class="jo-item-code ltr">'+esc(l.code)+'</div></div>'
-      +'<span class="jo-st '+joStateCls(l.state)+'">'+esc(l.state||'')+'</span></div>'
-      +'<div class="jo-meta"><span class="jo-tag">'+esc(l.source||'')+'</span>'
-      +(from?'<span class="jo-tag">من محطة '+esc(from)+'</span>':'')
-      +(inst>0?'<span class="jo-tag">اتركب '+joFmt(inst)+'</span>':'')
-      +'</div>'
-      +'<div class="jo-line-ctl">'
-      +'<div class="jo-qty">'
-      +'<button data-act="dec" data-code="'+esc(l.code)+'"'+(q<=1?' disabled':'')+' aria-label="تقليل الكمية">-</button>'
-      +'<span class="n ltr">'+joFmt(q)+'</span>'
-      +'<button data-act="inc" data-code="'+esc(l.code)+'" aria-label="زيادة الكمية">+</button>'
-      +'</div>'
-      +'<button class="jo-del" data-act="del" data-code="'+esc(l.code)+'">شيل</button>'
-      +'</div></div>';
-  }).join('');
+  $('jo-lines').innerHTML=gs.map(groupHtml).join('');
+}
+
+/* أزرار دورة الحياة على السطر — وصلت · اتركبت · مرتجع · إلغاء */
+function lineActs_(l,attrs){
+  var st=String(l.state||''), src=String(l.source||'');
+  var q=joNum(l.qty), inst=joNum(l.installed), left=q-inst;
+  var out='<div class="jo-acts jo-life">';
+  if(src==='توريد' && !l.arrived && st!=='ملغي'){
+    out+='<button class="jo-btn pull" data-act="arrive"'+attrs+'>وصلت</button>';
+  }
+  if(st!=='ملغي' && left>0 && (src!=='توريد'||l.arrived)){
+    out+='<button class="jo-btn new" data-act="install"'+attrs+'>اتركبت'+(left<q?' ('+joFmt(left)+')':'')+'</button>';
+  }
+  if(inst>0){
+    out+='<button class="jo-btn supply" data-act="return"'+attrs+'>مرتجع</button>';
+  }
+  if(st!=='ملغي' && inst<=0 && !(src==='توريد' && l.arrived)){
+    out+='<button class="jo-btn move" data-act="cancel"'+attrs+'>إلغاء</button>';
+  }
+  out+='</div>';
+  return out;
 }
 function renderCounter(){
-  var c=(JO.data&&JO.data.counter)||{required:0,reserved:0,supply:0,installed:0};
+  var c=(JO.data&&JO.data.counter)||{required:0,reserved:0,supply:0,received:0,installed:0};
   var rows=[['مطلوب',c.required,'var(--ink)'],['محجوز',c.reserved,'var(--green)'],
-            ['قيد التوريد',c.supply,'var(--orange)'],['اتركب',c.installed,'var(--grey)']];
+            ['قيد التوريد',c.supply,'var(--orange)'],['وصل — مستلم',c.received,'var(--amber)'],
+            ['اتركب',c.installed,'var(--grey)']];
   $('jo-counter').innerHTML=rows.map(function(r){
     return '<div class="stat"><div class="n ltr">'+joFmt(r[1])+'</div>'
       +'<div class="t"><span class="dot" style="background:'+r[2]+'"></span>'+r[0]+'</div></div>';
@@ -716,22 +850,79 @@ function renderCounter(){
 }
 /* الإقفال بيفتح بس لما كل القطع تتركب — التركيب مش في المرحلة دي */
 function renderClose(){
+  var job=(JO.data&&JO.data.job)||{};
   var c=(JO.data&&JO.data.counter)||{required:0,installed:0};
   var req=joNum(c.required), inst=joNum(c.installed);
-  var ready=(req>0 && inst>=req);
+  var pend=[];
+  if(joNum(c.supply)>0) pend.push('قيد التوريد '+joFmt(c.supply));
+  if(joNum(c.reserved)>0) pend.push('محجوز '+joFmt(c.reserved));
+  if(joNum(c.received)>0) pend.push('وصل ومش مركّب '+joFmt(c.received));
+  var closed=String(job.state||'')==='مقفول';
+  var ready=!closed && pend.length===0;
   $('jo-close').disabled=!ready;
   var note=$('jo-close-note');
-  if(!req){ note.textContent='مفيش قطع على أمر الشغل'; note.className='jo-close-note'; }
-  else if(ready){ note.textContent='كل القطع اتركبت — جاهز للإقفال'; note.className='jo-close-note ready'; }
-  else { note.textContent='مقفول لحد ما كل القطع تتركب (اتركب '+joFmt(inst)+' من '+joFmt(req)+')'; note.className='jo-close-note'; }
+  if(closed){ note.textContent='أمر الشغل مقفول'; note.className='jo-close-note'; }
+  else if(!req){ note.textContent='مفيش قطع على أمر الشغل — ينفع يقفل'; note.className='jo-close-note ready'; }
+  else if(ready){ note.textContent='مفيش حاجة معلّقة — جاهز للإقفال (اتركب '+joFmt(inst)+' من '+joFmt(req)+')'; note.className='jo-close-note ready'; }
+  else { note.textContent='لسه: '+pend.join(' · '); note.className='jo-close-note'; }
+}
+
+/* ---------- بطاقة طلب التوريد ---------- */
+function prStateCls_(s){
+  if(s==='قيد التوريد') return 'st-sup';
+  if(s==='وصل جزئي') return 'st-move';
+  if(s==='وصل') return 'st-res';
+  if(s==='اتركب') return 'st-inst';
+  return 'st-none';
+}
+function renderPr(){
+  var pr=(JO.data&&JO.data.pr)||null;
+  var box=$('jo-pr');
+  if(!pr||!pr.id){
+    box.innerHTML='<div class="card"><div class="pr-state">مفيش طلب توريد على الأمر ده</div></div>';
+    return;
+  }
+  var t=pr.totals||{qty:0,arrived:0,installed:0,pending:0};
+  var h='<div class="card">'
+    +'<div class="pr-head"><div><div class="pr-id ltr">'+esc(pr.id)+'</div>'
+    +'<div class="station">'+esc(pr.equip||'')+'</div></div>'
+    +'<span class="jo-st '+prStateCls_(pr.state)+'">'+esc(pr.state||'')+'</span></div>'
+    +'<div class="pr-state">'+esc(pr.stateText||'')+'</div>'
+    +'<div class="jo-kv"><span>مطلوب</span><b class="ltr">'+joFmt(t.qty)+'</b></div>'
+    +'<div class="jo-kv"><span>وصل</span><b class="ltr">'+joFmt(t.arrived)+'</b></div>'
+    +'<div class="jo-kv"><span>مستني</span><b class="ltr">'+joFmt(t.pending)+'</b></div>'
+    +'<div class="jo-kv"><span>اتركب</span><b class="ltr">'+joFmt(t.installed)+'</b></div>'
+    +'<div class="jo-kv"><span>أمر الشغل</span><b class="ltr">'+esc(JO.id)+'</b></div>';
+  var bs=pr.batches||[];
+  if(bs.length){
+    h+='<h2 class="jo-h2">الدفعات</h2>';
+    h+=bs.map(function(b){
+      return '<div class="pr-batch">'
+        +'<div class="pr-batch-top"><span class="pr-batch-id ltr">'+esc(b.id)+'</span>'
+        +'<span class="jo-st '+prStateCls_(b.state)+'">'+esc(b.state||'')+'</span></div>'
+        +'<div class="pr-batch-meta">'
+        +'<span class="jo-tag">الكمية <span class="ltr">'+joFmt(b.qty)+'</span></span>'
+        +'<span class="jo-tag">وصل <span class="ltr">'+joFmt(b.arrivedQty)+'</span></span>'
+        +'<span class="jo-tag">مستني <span class="ltr">'+joFmt(b.pending)+'</span></span>'
+        +'<span class="jo-tag">اتركب <span class="ltr">'+joFmt(b.installed)+'</span></span>'
+        +(b.eta?'<span class="jo-tag">متوقع '+esc(b.eta)+'</span>':'')
+        +(b.arrivedAt?'<span class="jo-tag">وصل '+esc(b.arrivedAt)+'</span>':'')
+        +'</div></div>';
+    }).join('');
+  }
+  if(pr.note && pr.note!=='—') h+='<div class="pr-note">'+esc(pr.note)+'</div>';
+  h+='</div>';
+  box.innerHTML=h;
 }
 
 /* ---------- البحث في الكتالوج ---------- */
 function joSearch(){
   var q=String($('jo-q').value||'').trim();
   JO.q=q;
+  var my=++JO.searchSeq;
   $('jo-results').innerHTML='<div class="card"><div class="skel" style="width:65%"></div><div class="skel" style="width:45%"></div></div>';
   serverCall('partsSearch',{q:q, station:joStation_(), tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    if(my!==JO.searchSeq) return;   /* رد بحث قديم — يتجاهل */
     if(!res||res.error){ $('jo-results').innerHTML=''; showToast((res&&res.error)||'تعذر البحث'); return; }
     if(!res.ok){ $('jo-results').innerHTML=''; showToast(res.message||'تعذر البحث'); return; }
     JO.items=res.items||[];
@@ -773,6 +964,12 @@ function joItemHtml(it){
     h+='<div class="jo-store"><span>مفيش رصيد في أي مخزن</span></div>';
   }
   h+='</div><div class="jo-acts">';
+  var aq=addQtyOf(it.code);
+  h+='<div class="jo-addq"><span class="lbl">الكمية</span><div class="stp">'
+    +'<button data-act="qdec" data-code="'+esc(it.code)+'"'+(aq<=1?' disabled':'')+' aria-label="تقليل الكمية">-</button>'
+    +'<input type="number" inputmode="numeric" min="1" step="1" class="ltr" data-qty="'+esc(it.code)+'" value="'+aq+'">'
+    +'<button data-act="qinc" data-code="'+esc(it.code)+'" aria-label="زيادة الكمية">+</button>'
+    +'</div></div>';
   if(availHere>0){
     h+='<button class="jo-btn pull" data-act="pull" data-code="'+esc(it.code)+'">سحب من مخزن '+esc(here)+'</button>';
   }
@@ -791,39 +988,57 @@ function joItemHtml(it){
 }
 
 /* ---------- إضافة/تعديل/مسح سطر ---------- */
-function joAdd(code,source,fromSt){
+/* كمية الإضافة للقطعة (الافتراضي 1) */
+function addQtyOf(code){
+  var n=Math.round(joNum(JO.qtyOf&&JO.qtyOf[code]));
+  return (isFinite(n)&&n>=1)?n:1;
+}
+function setAddQty(code,v){
+  var n=Math.round(joNum(v));
+  if(!isFinite(n)||n<1) n=1;
+  if(n>9999) n=9999;
+  JO.qtyOf[code]=n;
+  return n;
+}
+function joAdd(code,source,fromSt,qty){
   if(JO.busy) return;
+  var q=Math.round(joNum(qty));
+  if(!isFinite(q)||q<1) q=1;
   JO.busy=true;
-  serverCall('joAddLine',{jobId:JO.id, code:code, qty:1, source:source, station:(fromSt||''), reason:'',
+  serverCall('joAddLine',{jobId:JO.id, code:code, qty:q, source:source, station:(fromSt||''), reason:'',
     tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
     JO.busy=false;
     if(!res||res.error){ showToast((res&&res.error)||'تعذر الإضافة'); return; }
     if(!res.ok){ showToast(res.message||'تعذر الإضافة'); return; }
+    /* الإضافة نجحت: الكمية ترجع 1 */
+    JO.qtyOf[code]=1;
     showToast(res.message||'اتضافت');
     joLoad(function(){ if(JO.items) joSearch(); });
   },function(m){ JO.busy=false; showToast('تعذر الإضافة: '+m); });
 }
-function joQty(code,delta){
+function joQty(row,delta){
   if(JO.busy) return;
-  var line=joLineOf_(code);
+  var line=joLineByRow_(row);
   if(!line) return;
   var next=Math.round((joNum(line.qty)+delta)*100)/100;
   if(next<1) return;
   JO.busy=true;
-  serverCall('joLineQty',{jobId:JO.id, code:code, qty:next, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+  serverCall('joLineQty',{jobId:JO.id, row:line.row, code:line.code, source:line.source,
+    fromStation:line.fromStation||'', qty:next, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
     JO.busy=false;
     if(!res||res.error){ showToast((res&&res.error)||'تعذر تعديل الكمية'); return; }
     if(!res.ok){ showToast(res.message||'تعذر تعديل الكمية'); return; }
     joLoad();
   },function(m){ JO.busy=false; showToast('تعذر التعديل: '+m); });
 }
-function joRemove(code){
+function joRemove(row){
   if(JO.busy) return;
-  var line=joLineOf_(code);
+  var line=joLineByRow_(row);
   if(!line) return;
-  if(!confirm('تشيل «'+(line.name||code)+'» من أمر الشغل؟')) return;
+  if(!confirm('تشيل «'+(line.name||line.code)+'» ('+(line.source||'')+') من أمر الشغل؟')) return;
   JO.busy=true;
-  serverCall('joRemoveLine',{jobId:JO.id, code:code, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+  serverCall('joRemoveLine',{jobId:JO.id, row:line.row, code:line.code, source:line.source,
+    fromStation:line.fromStation||'', tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
     JO.busy=false;
     if(!res||res.error){ showToast((res&&res.error)||'تعذر المسح'); return; }
     if(!res.ok){ showToast(res.message||'تعذر المسح'); return; }
@@ -832,20 +1047,129 @@ function joRemove(code){
   },function(m){ JO.busy=false; showToast('تعذر المسح: '+m); });
 }
 
+/* ---------- دفعة جديدة لنفس الاحتياج ---------- */
+function joAddBatch(code,btn){
+  if(JO.busy) return;
+  var q=Math.round(joNum(($('jo-bqty')||{}).value));
+  if(!isFinite(q)||q<1){ showToast('كمية الدفعة لازم ١ على الأقل'); return; }
+  var eta=String(($('jo-beta')||{}).value||'').trim();
+  JO.busy=true;
+  if(btn){ btn.disabled=true; btn.textContent='جاري الإضافة…'; }
+  serverCall('joAddLine',{jobId:JO.id, code:code, qty:q, source:'توريد', station:'', eta:eta, reason:'',
+    tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    JO.busy=false;
+    if(!res||res.error){ if(btn){ btn.disabled=false; btn.textContent='تأكيد الدفعة'; } showToast((res&&res.error)||'تعذر إضافة الدفعة'); return; }
+    if(!res.ok){ if(btn){ btn.disabled=false; btn.textContent='تأكيد الدفعة'; } showToast(res.message||'تعذر إضافة الدفعة'); return; }
+    JO.batchFor='';
+    showToast(res.message||'الدفعة اتضافت');
+    joLoad(function(){ if(JO.items) joSearch(); });
+  },function(m){
+    JO.busy=false;
+    if(btn){ btn.disabled=false; btn.textContent='تأكيد الدفعة'; }
+    showToast('تعذر إضافة الدفعة: '+m);
+  });
+}
+
+/* ---------- دورة الحياة: وصلت · اتركبت · إلغاء · مرتجع ---------- */
+function joLife(fn,row,ask){
+  if(JO.busy) return;
+  var line=joLineByRow_(row);
+  if(!line) return;
+  if(ask && !confirm(ask+' ('+(line.name||line.code)+' — '+(line.source||'')+')')) return;
+  JO.busy=true;
+  var p={jobId:JO.id, row:line.row, code:line.code, source:line.source, fromStation:line.fromStation||'',
+         tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)};
+  if(fn==='joLineInstall') p.qty=Math.max(0,joNum(line.qty)-joNum(line.installed));
+  if(fn==='joLineReturn') p.qty=joNum(line.installed);
+  serverCall(fn,p,function(res){
+    JO.busy=false;
+    if(!res||res.error){ showToast((res&&res.error)||'تعذر الإجراء'); return; }
+    if(!res.ok){ showToast(res.message||'تعذر الإجراء'); return; }
+    showToast(res.message||'تم');
+    joLoad();
+  },function(m){ JO.busy=false; showToast('تعذر الإجراء: '+m); });
+}
+function joCloseJob(){
+  if(JO.busy) return;
+  if(!confirm('إقفال أمر الشغل '+JO.id+'؟')) return;
+  JO.busy=true;
+  serverCall('joClose',{jobId:JO.id, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    JO.busy=false;
+    if(!res||res.error){ showToast((res&&res.error)||'تعذر الإقفال'); return; }
+    if(!res.ok){ showToast(res.message||'تعذر الإقفال'); return; }
+    showToast(res.message||'الأمر اتقفل');
+    joLoad();
+  },function(m){ JO.busy=false; showToast('تعذر الإقفال: '+m); });
+}
+
 /* ---------- قطعة جديدة: partNew بعدين سطر توريد ---------- */
 function joNewForm(){
   $('jo-new').innerHTML='<div class="jo-form">'
     +'<label>اسم القطعة</label><input id="jo-new-name" placeholder="مثال: جوان طلمبة مياه" autocomplete="off">'
     +'<label>الوحدة</label><input id="jo-new-unit" placeholder="قطعة" autocomplete="off">'
-    +'<button class="jo-btn new" data-act="save-new" style="width:100%;margin-top:10px">إضافة القطعة</button>'
+    +'<div id="jo-new-sug"></div>'
+    +'<button class="jo-btn new" id="jo-new-save" data-act="save-new" style="width:100%;margin-top:10px" disabled>إضافة القطعة</button>'
     +'</div>';
-  try{ $('jo-new-name').focus(); }catch(e){}
+  JO.sug={q:'',items:null,done:false,seq:0};
+  var inp=$('jo-new-name');
+  inp.addEventListener('input',function(){
+    clearTimeout(JO.sugTimer);
+    var v=String(inp.value||'').trim();
+    /* أي تغيير في الاسم = الاقتراحات اللي على الشاشة مش بتاعته → الزرار يتقفل لحد ما ترجع */
+    JO.sug.done=false; JO.sug.q=''; JO.sug.items=null;
+    var sb=$('jo-new-save'); if(sb) sb.disabled=true;
+    if(v.length<2){ $('jo-new-sug').innerHTML=''; return; }
+    JO.sugTimer=setTimeout(function(){ joSuggest(v); },350);
+  });
+  try{ inp.focus(); }catch(e){}
+}
+/* أول ٥ قطع مشابهة قبل إنشاء سجل جديد */
+function joSuggest(name, cb){
+  var my=++JO.sug.seq;
+  JO.sug.done=false;
+  var box=$('jo-new-sug');
+  if(box) box.innerHTML='<div class="sug-empty">بندوّر على قطع مشابهة…</div>';
+  var sb=$('jo-new-save'); if(sb) sb.disabled=true;
+  serverCall('partsSuggest',{name:name, limit:5, station:joStation_(), tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
+    /* رد قديم (سبقه بحث أحدث) أو الاسم اتغيّر → يتجاهل خالص */
+    if(my!==JO.sug.seq) return;
+    var cur=String((($('jo-new-name')||{}).value)||'').trim();
+    if(cur!==name) return;
+    var box=$('jo-new-sug');
+    if(!box) return;
+    if(!res||res.error||!res.ok){ box.innerHTML=''; JO.sug.done=false; if(cb) cb(); return; }
+    var items=res.items||[];
+    JO.sug={q:name, items:items, done:true, seq:my};
+    if(!items.length){ box.innerHTML='<div class="sug-empty">مفيش قطعة مشابهة</div>'; }
+    else {
+      box.innerHTML='<div class="sug-title">قطع مشابهة — اختار واحدة بدل ما تضيف جديدة</div>'
+        +items.map(function(it){
+          var av='متاح في كل المحطات: '+joFmt(it.totalAvail);
+          if(it.station) av='متاح في '+esc(it.station)+': '+joFmt(it.availHere)+' · كل المحطات: '+joFmt(it.totalAvail);
+          return '<button class="sug-item" data-act="pick" data-code="'+esc(it.code)+'">'
+            +'<span><span class="n">'+esc(it.name)+'</span><span class="c ltr">'+esc(it.code)+'</span>'
+            +'<span class="av">'+av+'</span></span></button>';
+        }).join('');
+    }
+    var sb=$('jo-new-save'); if(sb) sb.disabled=false;
+    if(cb) cb();
+  },function(){
+    if(my!==JO.sug.seq) return;
+    JO.sug.done=false;
+    if(cb) cb();
+  });
 }
 function joNewSave(){
-  if(JO.busy) return;
+  if(JO.busy){ showToast('استنى شوية — فيه عملية شغالة'); return; }
   var name=String(($('jo-new-name')||{}).value||'').trim();
   var unit=String(($('jo-new-unit')||{}).value||'').trim();
   if(!name){ showToast('اكتب اسم القطعة'); return; }
+  /* ممنوع إنشاء صنف قبل ما المستخدم يشوف الاقتراحات: لو لسه ما رجعتش أو الاسم اتغيّر، نراجع الأول */
+  if(!JO.sug.done || JO.sug.q!==name){
+    showToast('بندوّر على قطع مشابهة… اضغط تاني بعد ما تظهر');
+    joSuggest(name);
+    return;
+  }
   JO.busy=true;
   serverCall('partNew',{name:name, unit:unit, tok:TOKEN, pass:(TOKEN?"":ACCESS_CODE)},function(res){
     if(!res||res.error){ JO.busy=false; showToast((res&&res.error)||'تعذر إضافة القطعة'); return; }
@@ -868,7 +1192,7 @@ $('btn-code').onclick=function(){
         .replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0);})
         .replace(/[\s\u200f\u200e]/g,'');
   if(!v){ $('code-err').textContent='اكتب الكود الأول'; return; }
-  ACCESS_CODE=v; TOKEN=''; JO.autoTried=false;
+  ACCESS_CODE=v; TOKEN='';
   try{ localStorage.setItem('zoser_eq_code',v); localStorage.removeItem('zoser_eq_tok'); }catch(e){}
   $('code-err').textContent='';
   start();
@@ -907,9 +1231,41 @@ $('jo-results').addEventListener('click',function(e){
   var act=b.getAttribute('data-act'), code=b.getAttribute('data-code')||'';
   if(act==='new'){ joNewForm(); return; }
   if(act==='save-new'){ joNewSave(); return; }
-  if(act==='pull'){ joAdd(code,'سحب',''); return; }
-  if(act==='move'){ joAdd(code,'نقل', b.getAttribute('data-st')||JO.pick[code]||''); return; }
-  if(act==='supply'){ joAdd(code,'توريد',''); return; }
+  if(act==='pick'){
+    if(JO.busy){ showToast('استنى شوية — فيه عملية شغالة'); return; }
+    var pc=b.getAttribute('data-code')||'';
+    if(!pc) return;
+    $('jo-new').innerHTML='';
+    JO.items=null; JO.q='';
+    $('jo-q').value=''; $('jo-results').innerHTML='';
+    joAdd(pc,'توريد','');
+    return;
+  }
+  if(act==='qdec'||act==='qinc'){
+    var box=b.closest('.jo-addq');
+    var inp=box?box.querySelector('input[data-qty]'):null;
+    var cur=inp?Math.round(joNum(inp.value)):addQtyOf(code);
+    if(!isFinite(cur)||cur<1) cur=1;
+    var next=(act==='qinc')?cur+1:Math.max(1,cur-1);
+    next=setAddQty(code,next);
+    if(inp) inp.value=next;
+    var dec=box?box.querySelector('button[data-act="qdec"]'):null;
+    if(dec) dec.disabled=(next<=1);
+    return;
+  }
+  if(act==='pull'){ joAdd(code,'سحب','',addQtyOf(code)); return; }
+  if(act==='move'){ joAdd(code,'نقل', b.getAttribute('data-st')||JO.pick[code]||'', addQtyOf(code)); return; }
+  if(act==='supply'){ joAdd(code,'توريد','', addQtyOf(code)); return; }
+});
+/* كتابة الكمية بالإيد */
+$('jo-results').addEventListener('input',function(e){
+  var i=e.target.closest('input[data-qty]');
+  if(!i) return;
+  var code=i.getAttribute('data-qty');
+  var n=setAddQty(code,i.value);
+  var box=i.closest('.jo-addq');
+  var dec=box?box.querySelector('button[data-act="qdec"]'):null;
+  if(dec) dec.disabled=(n<=1);
 });
 $('jo-results').addEventListener('change',function(e){
   var s=e.target.closest('select[data-pick]');
@@ -920,12 +1276,19 @@ $('jo-results').addEventListener('change',function(e){
 $('jo-lines').addEventListener('click',function(e){
   var b=e.target.closest('button[data-act]');
   if(!b) return;
-  var act=b.getAttribute('data-act'), code=b.getAttribute('data-code')||'';
-  if(act==='inc') joQty(code,1);
-  else if(act==='dec') joQty(code,-1);
-  else if(act==='del') joRemove(code);
+  var act=b.getAttribute('data-act'), row=b.getAttribute('data-row')||'';
+  if(act==='inc') joQty(row,1);
+  else if(act==='dec') joQty(row,-1);
+  else if(act==='del') joRemove(row);
+  else if(act==='arrive') joLife('joLineArrive',row,'تأكيد وصول القطعة؟');
+  else if(act==='install') joLife('joLineInstall',row,'تأكيد تركيب القطعة؟');
+  else if(act==='cancel') joLife('joLineCancel',row,'إلغاء السطر وفك الحجز؟');
+  else if(act==='return') joLife('joLineReturn',row,'إرجاع المركّب للمخزن؟');
+  else if(act==='addbatch'){ JO.batchFor=b.getAttribute('data-code')||''; renderLines(); try{ $('jo-bqty').focus(); }catch(e){} }
+  else if(act==='addbatch-cancel'){ JO.batchFor=''; renderLines(); }
+  else if(act==='addbatch-save') joAddBatch(b.getAttribute('data-code')||'', b);
 });
-$('jo-close').onclick=function(){ showToast('الإقفال بيتم بعد التركيب — التركيب مش في المرحلة دي'); };
+$('jo-close').onclick=function(){ joCloseJob(); };
 
 start();
 </script>
